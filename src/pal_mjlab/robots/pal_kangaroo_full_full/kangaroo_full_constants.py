@@ -23,10 +23,7 @@ from pal_mjlab.robots.pal_kangaroo_full.kangaroo_full_constants import (
   lut_leg_length_action_scale,
   screw_actuator_cfg,
 )
-from pal_mjlab.robots.pal_kangaroo_full.spec_edits import (
-  add_collision_capsules,
-  delete_subtrees,
-)
+from pal_mjlab.robots.pal_kangaroo_full.spec_edits import delete_subtrees
 
 Transmission = Literal["actuator", "lut"]
 REGEX_SIMPLE_MODEL_OBSERVABLE_JOINTS_ONLY = (
@@ -56,58 +53,57 @@ ANKLE_SLIDER_JOINT_NAMES = (
 )
 
 INIT_STATE = EntityCfg.InitialStateCfg(
-  pos=(0.0, 0.0, 0.91),
+  pos=(0.0, 0.0, 0.9),
   rot=(1.0, 0.0, 0.0, 0.0),
   joint_pos={
-    "pelvis_1_joint": 0.0,
-    "pelvis_2_joint": 0.0,
-    "left_hip_z_motor": -0.0003058666,
-    "right_hip_z_motor": 0.0003058174,
-    "leg_.*_1_actuator": 0.0004805971,
-    "leg_.*_1_joint": -0.0121160711,
-    ".*_hip_xy_bracket_l": -0.0002925489,
-    "(left_hip_xy_motor_l|right_hip_xy_motor_r)": -0.0023228059,
-    "(leg_left_2_actuator|leg_right_3_actuator)": 0.0016356406,
-    ".*_hip_xy_bracket_r": 0.0002925520,
-    "(left_hip_xy_motor_r|right_hip_xy_motor_l)": 0.0074219151,
-    "(leg_left_3_actuator|leg_right_2_actuator)": 0.0043910614,
-    "leg_.*_2_joint": 0.0511187509,
-    "leg_left_3_joint": 0.0399909712,
-    "leg_right_3_joint": -0.0400007786,
-    ".*_hip_xy_cross_(l|r)": 0.0000000000,
-    ".*_ankle_motor_(l|r)": 0.0002736707,
-    "leg_.*_5_actuator": 0.0017477202,
-    "leg_.*_4_actuator": 0.0017566428,
-    ".*_ankle_crank_(l|r)": -0.0501039268,
-    ".*_ankle_femur_bar_l": 0.2453164250,
-    ".*_ankle_femur_bar_r": -0.2453190225,
-    ".*_hip_xy_link": 0.0827196495,
-    "leg_.*_femur_joint": -0.2951322032,
-    ".*_femur_triangle": -0.5978237834,
-    ".*_femur_rod": -0.5978342493,
-    ".*_butterfly_(l|r)": 0.2446112550,
-    ".*_ankle_tibia_bar_l1": 0.3532615783,
-    ".*_ankle_tibia_bar_(l|r)2": 0.0000000005,
-    ".*_ankle_tibia_bar_r1": -0.3532606887,
-    "leg_.*_length_actuator": 0.0276621618,
-    ".*_knee_rods": -0.2080560298,
-    "leg_.*_knee_joint": -0.5977924588,
-    "leg_.*_4_joint": -0.3527847918,
-    "leg_.*_5_joint": 0.0000007871,
+    "left_hip_z_motor": -0.00031,
+    "right_hip_z_motor": 0.00031,
+    "leg_.*_1_actuator": 0.00049,
+    "leg_left_1_joint": -0.01217,
+    "leg_right_1_joint": 0.01217,
+    ".*_hip_xy_bracket_l": -0.00029,
+    "(left_hip_xy_motor_l|right_hip_xy_motor_r)": 0.00143,
+    "(left_hip_xy_motor_r|right_hip_xy_motor_l)": 0.00374,
+    "(leg_left_3_actuator|leg_right_2_actuator)": 0.00162,
+    "(leg_left_2_actuator|leg_right_3_actuator)": 0.00438,
+    ".*_hip_xy_bracket_r": 0.00029,
+    "leg_.*_2_joint": 0.05065,
+    "leg_left_3_joint": 0.03999,
+    "leg_right_3_joint": -0.03999,
+    "(.*_hip_xy_cross_(l|r)|leg_.*_5_joint)": 0.0,
+    ".*_ankle_motor_l": 0.00023,
+    "leg_.*_(4|5)_actuator": 0.00174,
+    ".*_ankle_motor_r": 0.00018,
+    ".*_ankle_crank_(l|r)": -0.04560,
+    ".*_ankle_femur_bar_l": 0.24837,
+    ".*_ankle_femur_bar_r": -0.24837,
+    ".*_hip_xy_link": 0.08250,
+    "leg_.*_femur_joint": 0.91242,
+    ".*_femur_triangle": -0.59488,
+    ".*_femur_rod": -0.59489,
+    ".*_butterfly_(l|r)": 0.24766,
+    ".*_ankle_tibia_bar_l1": 0.34726,
+    ".*_ankle_tibia_bar_l2": 0.00290,
+    ".*_ankle_tibia_bar_r1": -0.34726,
+    ".*_ankle_tibia_bar_r2": -0.00290,
+    "leg_.*_length_actuator": 0.02828,
+    ".*_knee_rods": -0.20725,
+    "leg_.*_knee_joint": 1.82249,
+    "leg_.*_4_joint": -0.36377,
     "arm_left_1_joint": 0.24,
     "arm_right_1_joint": -0.24,
     "arm_.*_2_joint": 1.32,
     "arm_left_3_joint": 1.57,
     "arm_right_3_joint": -1.57,
     "arm_.*_4_joint": 0.8,
+    "pelvis_1_joint": 0.0,
+    "pelvis_2_joint": 0.0,
   },
   joint_vel={".*": 0.0},
 )
 
-
 def get_kangaroo_full_full_spec(lower_body: LowerBody = False) -> mujoco.MjSpec:
   spec = mujoco.MjSpec.from_file(str(KANGAROO_FULL_FULL_XML))
-  add_collision_capsules(spec)
   if lower_body:
     delete_subtrees(spec, _ARM_BASE_LINK_NAMES)
   return spec

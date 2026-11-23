@@ -28,10 +28,11 @@ from pal_mjlab.tasks.velocity.kangaroo.env_cfgs import (
 )
 from pal_mjlab.tasks.velocity.kangaroo_full import mdp
 from pal_mjlab.tasks.velocity.kangaroo_full.env_cfgs import (
-  ANKLE_FEMUR_JOINT_PAIRS,
+  ANKLE_PITCH_JOINTS,
   LEG_LENGTH_FROM_KNEE_JOINTS,
   configure_actuator_space,
   configure_flat_high_speed,
+  configure_full_model_limits,
 )
 from pal_mjlab.tasks.velocity.kangaroo_full.mdp.dr.actuator_friction import (
   configure_actuator_friction_dr,
@@ -95,8 +96,8 @@ def pal_kangaroo_full_full_baseline_env_cfg(
       )
     }
   if transmission != "lut":
-     cfg.actions["joint_pos"].use_default_offset = False
-     cfg.actions["joint_pos"].offset = 0.0
+    cfg.actions["joint_pos"].use_default_offset = False
+    cfg.actions["joint_pos"].offset = 0.0
 
   for name, slider_action in (
     ("hip_z_pos", model["hip_z_slider_action"]),
@@ -137,7 +138,7 @@ def pal_kangaroo_full_full_baseline_env_cfg(
         term_cfg.params = {
           "asset_cfg": SceneEntityCfg("robot"),
           "joint_order": joint_order,
-          "ankle_femur_pairs": ANKLE_FEMUR_JOINT_PAIRS,
+          "ankle_pitch_joints": ANKLE_PITCH_JOINTS,
           "inner": inner_cfg,
         }
 
@@ -146,7 +147,6 @@ def pal_kangaroo_full_full_baseline_env_cfg(
       cfg.rewards["pose"].params[pose_type].pop(r"arm_.*_1_.*", None)
       cfg.rewards["pose"].params[pose_type].pop(r"arm_.*_4_.*", None)
       cfg.rewards["pose"].params[pose_type].pop(r"arm_.*_(?![14]_joint)\d+_joint", None)
-
 
   cfg.rewards["dof_pos_limits"].params["asset_cfg"] = SceneEntityCfg(
     "robot", joint_names=REGEX_SIMPLE_MODEL_OBSERVABLE_JOINTS_ONLY
@@ -188,12 +188,11 @@ def pal_kangaroo_full_full_baseline_env_cfg(
     **mapped_leg_length,
   }
 
-  ankle_hull = cfg.rewards["convex_hull_joint_limits_ankle"]
-  ankle_hull.func = mdp.joint_limits_convex_hull_ankle_femur_normalized
-  ankle_hull.params["femur_joint_names"] = [
-    "leg_left_femur_joint",
-    "leg_right_femur_joint",
-  ]
+  # Hip / ankle limits in the full-full model's own space (joint ranges and the
+  # hip / ankle actuator joints' strokes), charged like the envelopes.
+  configure_full_model_limits(
+    cfg, has_leg_length_joint=False, strokes="actuator_joints"
+  )
 
   cfg.terminations["fell_over"].params["limit_angle"] = math.radians(45.0)
 

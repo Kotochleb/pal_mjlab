@@ -143,10 +143,15 @@ VELOCITY_REWARDS = (
   "angular_momentum",
   "dof_pos_limits",
   "action_rate_l2",
-  # Hip and ankle XY convex-hull joint limits (ankle femur-normalized per MJCF).
-  "convex_hull_joint_limits_hip",
-  "convex_hull_joint_limits_ankle",
+  # The full models' replacement for the simple model's hip / ankle envelopes:
+  # joint 2-5 limits, joint 4's upper bound and the ankle collisions.
+  "hip_ankle_joint_limits",
+  "ankle_pitch_upper_limit",
+  "ankle_collisions",
 )
+# Hip / ankle stroke limits in the model's own space, where it has them: the
+# tendon model's actuator tendons, the full-full model's actuator joints.
+OPTIONAL_VELOCITY_REWARDS = ("tendon_pos_limits", "dof_pos_limits_actuators")
 
 
 # Half-width of the uniform error on the actor's base state: 3 cm in height,
@@ -241,6 +246,7 @@ def configure_vertical_jump(
   kept_rewards = (
     VELOCITY_REWARDS if lower_body else VELOCITY_REWARDS + ARM_VELOCITY_REWARDS
   )
+  kept_rewards += tuple(n for n in OPTIONAL_VELOCITY_REWARDS if n in cfg.rewards)
   cfg.rewards = {name: cfg.rewards[name] for name in kept_rewards}
   posture_std = deepcopy(pose.params["std_standing"])
   # Used by the (commented-out) joint_symmetry term below.

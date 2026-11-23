@@ -8,14 +8,17 @@ from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.velocity.mdp.rewards import variable_posture
 from mjlab.utils.lab_api.string import resolve_matching_names_values
+from mjlab.utils.string import resolve_expr
 
+from pal_mjlab.robots.pal_kangaroo.kangaroo_constants import (
+  KANGAROO_TIBIA_PITCH_OFFSET,
+)
 from pal_mjlab.robots.pal_kangaroo_full.kangaroo_full_constants import (
   load_transmission_maps,
 )
 from pal_mjlab.tasks.velocity.kangaroo_full.mdp.observations import (
   _leg_length_and_slope,
 )
-from pal_mjlab.tasks.velocity.mdp.rewards import joint_limits_convex_hull
 
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
@@ -195,54 +198,261 @@ class mapped_leg_length_vel_limits:
     return penalty
 
 
-class joint_limits_convex_hull_ankle_femur_normalized(joint_limits_convex_hull):
-  """``joint_limits_convex_hull``, for the ankle, normalized by the femur joint.
+class sided_joint_pos_limits:
+  """``joint_pos_limits`` on chosen sides of chosen joints.
 
-  The simple model's ``leg_.*_4_joint`` (ankle pitch) is measured off the
-  shank, but on the full and full-full models the shank itself is free to
-  rotate on ``leg_.*_femur_joint`` -- the four-bar (or connect-loop) femur
-  closure -- so the ankle bar mechanism's pitch relative to the *shank*, the
-  quantity the hull was fit against, is ``leg_.*_4_joint - leg_.*_femur_joint``,
-  not ``leg_.*_4_joint`` alone. ``femur_joint_names`` pairs one femur joint
-  with each entry of ``joint_names_group``, in the same order; only the first
-  joint of each group (joint 4) is shifted, the second (joint 5, ankle roll)
-  is untouched. ``femur_offset`` is the femur reading at the zero the hull
-  expects (the tendon MJCFs' femur ``ref``), subtracted from the femur first.
+  ``sides`` maps joint regexes to ``"both"``, ``"lower"`` or ``"upper"``. With
+  ``margin`` [rad] the limits are the joints' hard ranges moved inwards by it
+  (the simple model's envelope rule); with ``margin=None`` they are the
+  entity's soft limits (the ``dof_pos_limits`` rule).
   """
 
-  def __call__(  # type: ignore[override]
+  def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRlEnv):
+    asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+    asset: Entity = env.scene[asset_cfg.name]
+    self.joint_ids = torch.as_tensor(
+      asset_cfg.joint_ids, device=env.device, dtype=torch.long
+    )
+    names = tuple(asset.joint_names[i] for i in self.joint_ids.tolist())
+    sides = resolve_expr(cfg.params["sides"], names)
+    if any(s not in ("both", "lower", "upper") for s in sides):
+      raise ValueError(f"sides must be both / lower / upper, got {sides} for {names}")
+    self.lower = torch.as_tensor(
+      [s in ("both", "lower") for s in sides], device=env.device
+    )
+    self.upper = torch.as_tensor(
+      [s in ("both", "upper") for s in sides], device=env.device
+    )
+    margin = cfg.params["margin"]
+    self.limits = None
+    if margin is not None:
+      hard = asset.data.default_joint_pos_limits[0, self.joint_ids].to(torch.float32)
+      self.limits = torch.stack((hard[:, 0] + margin, hard[:, 1] - margin), dim=-1)
+
+  def __call__(
     self,
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg,
-    metrics_suffix: str,
-    margin: float,
-    joint_names_group: list[list[str]],
-    hull_points: torch.Tensor,
-    femur_joint_names: list[str],
-    femur_offset: float = 0.0,
+    sides: dict[str, str],
+    margin: float | None,
   ) -> torch.Tensor:
-    del margin, hull_points
-    penalty = torch.zeros(env.num_envs, device=env.device, dtype=torch.float32)
-    metrics_violation_dist = torch.zeros(
-      env.num_envs, device=env.device, dtype=torch.float32
+    del sides, margin  # Resolved in __init__.
+    data = env.scene[asset_cfg.name].data
+    pos = data.joint_pos[:, self.joint_ids]
+    limits = (
+      data.soft_joint_pos_limits[:, self.joint_ids]
+      if self.limits is None
+      else self.limits
     )
-    for joint_group, femur_joint_name in zip(joint_names_group, femur_joint_names):
-      asset: Entity = env.scene[asset_cfg.name]
-      target_ids, _ = asset.find_joints(joint_group)
-      femur_id, _ = asset.find_joints([femur_joint_name])
+    below = (limits[..., 0] - pos).clip(min=0.0) * self.lower
+    above = (pos - limits[..., 1]).clip(min=0.0) * self.upper
+    return torch.sum(below + above, dim=1)
 
-      joint_pos = asset.data.joint_pos[:, target_ids].clone()
-      femur = asset.data.joint_pos[:, femur_id[0]] - femur_offset
-      joint_pos[:, 0] = joint_pos[:, 0] - femur
 
-      dot_product_res = (
-        torch.matmul(joint_pos, self.equation_coeff_A.T) + self.equation_coeff_b
+def _stroke_scales(
+  names: Sequence[str],
+  stroke_per_rad: dict[str, float],
+  stroke_margin: dict[str, float],
+  device: str,
+) -> tuple[torch.Tensor, torch.Tensor]:
+  """Per-name ``stroke_per_rad`` and ``stroke_margin``, resolved from regexes."""
+  out = []
+  for label, table in (
+    ("stroke_per_rad", stroke_per_rad),
+    ("stroke_margin", stroke_margin),
+  ):
+    values = resolve_expr(table, tuple(names))
+    missing = [n for n, v in zip(names, values, strict=True) if v is None]
+    if missing:
+      raise ValueError(f"no {label} for {missing}")
+    out.append(torch.as_tensor(values, device=device, dtype=torch.float32))
+  return out[0], out[1]
+
+
+class tendon_pos_limits:
+  """Actuator-stroke limits on the tendon model's actuator tendons, scored like
+  the simple model's envelope actuator rows.
+
+  Each tendon's MJCF ``range`` is moved inwards by its ``stroke_margin`` [m]
+  (the envelope's actuator shrink) and the overshoot [m] divided by its
+  ``stroke_per_rad`` [m/rad] (the envelope's row normalization), so a violation
+  costs the same, in joint-space radians, as the envelope charges for it.
+  """
+
+  def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRlEnv):
+    asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+    asset: Entity = env.scene[asset_cfg.name]
+    self.tendon_ids = torch.as_tensor(
+      asset_cfg.tendon_ids, device=env.device, dtype=torch.long
+    )
+    global_ids = asset.indexing.tendon_ids[self.tendon_ids].cpu().numpy()
+    mj_model = env.sim.mj_model
+    if not mj_model.tendon_limited[global_ids].all():
+      raise ValueError(
+        f"tendon_pos_limits needs limited tendons, got {asset_cfg.tendon_names}"
       )
-      violation_dist = torch.clamp(dot_product_res, min=0.0).max(dim=1)[0]
-      penalty += torch.square(violation_dist)
-      metrics_violation_dist += violation_dist
-
-    env.extras["log"][f"Metrics/joint_limits_hull_{metrics_suffix}"] = torch.mean(
-      metrics_violation_dist
+    names = tuple(asset.tendon_names[i] for i in self.tendon_ids.tolist())
+    self.stroke_per_rad, margin = _stroke_scales(
+      names, cfg.params["stroke_per_rad"], cfg.params["stroke_margin"], env.device
     )
-    return penalty
+    tendon_range = torch.as_tensor(
+      mj_model.tendon_range[global_ids], device=env.device, dtype=torch.float32
+    )
+    self.limits = torch.stack(
+      (tendon_range[:, 0] + margin, tendon_range[:, 1] - margin), dim=-1
+    )
+
+  def __call__(
+    self,
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg,
+    stroke_per_rad: dict[str, float],
+    stroke_margin: dict[str, float],
+  ) -> torch.Tensor:
+    del stroke_per_rad, stroke_margin  # Resolved in __init__.
+    length = env.scene[asset_cfg.name].data.tendon_len[:, self.tendon_ids]
+    out_of_limits = (self.limits[:, 0] - length).clip(min=0.0)
+    out_of_limits += (length - self.limits[:, 1]).clip(min=0.0)
+    return torch.sum(out_of_limits / self.stroke_per_rad, dim=1)
+
+
+class actuator_joint_pos_limits:
+  """Actuator-stroke limits on full-full's actuator (screw) slide joints, scored
+  exactly as ``tendon_pos_limits`` scores the tendon model's actuator tendons:
+  each joint's range moved inwards by ``stroke_margin`` [m], the overshoot
+  divided by ``stroke_per_rad`` [m/rad]."""
+
+  def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRlEnv):
+    asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+    asset: Entity = env.scene[asset_cfg.name]
+    self.joint_ids = torch.as_tensor(
+      asset_cfg.joint_ids, device=env.device, dtype=torch.long
+    )
+    names = tuple(asset.joint_names[i] for i in self.joint_ids.tolist())
+    self.stroke_per_rad, margin = _stroke_scales(
+      names, cfg.params["stroke_per_rad"], cfg.params["stroke_margin"], env.device
+    )
+    hard = asset.data.default_joint_pos_limits[0, self.joint_ids].to(torch.float32)
+    self.limits = torch.stack((hard[:, 0] + margin, hard[:, 1] - margin), dim=-1)
+
+  def __call__(
+    self,
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg,
+    stroke_per_rad: dict[str, float],
+    stroke_margin: dict[str, float],
+  ) -> torch.Tensor:
+    del stroke_per_rad, stroke_margin  # Resolved in __init__.
+    pos = env.scene[asset_cfg.name].data.joint_pos[:, self.joint_ids]
+    out_of_limits = (self.limits[:, 0] - pos).clip(min=0.0)
+    out_of_limits += (pos - self.limits[:, 1]).clip(min=0.0)
+    return torch.sum(out_of_limits / self.stroke_per_rad, dim=1)
+
+
+class ankle_collision_limits:
+  """Penalize the two ankle collisions the full models no longer have geoms
+  for: the sloped foot-tibia collision and the crank-bar collision.
+
+  These are rows 3/4 and 9/10 of the simple model's ``ankle_envelope_limits``,
+  in its coordinates and with its ``KANGAROO_ANKLE_ENVELOPE_LIMITS`` fit; every
+  other edge of that envelope (joint 4 / 5 ranges, actuator strokes) is a plain
+  joint, actuator-joint or tendon limit in the full models' own space. Each
+  edge is a signed distance [rad] in the (ankle pitch, ankle roll) plane, and
+  each +-j5 pair counts once, as its larger side:
+
+    foot-tibia: j4n >= b0j5 +- dj4ndj5 * j5
+    crank-bar:  j4 <= b0l + dj4dl * L -+ dj4dj5 * j5
+
+  j4n (tibia-relative) and j4 (femur-relative) come from
+  ``ankle_pitch_joints``: j4n is the full models' own leg_*_4_joint and
+  j4 = j4n + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee, the conversion
+  ``ankle_femur_normalized`` uses too; j5 is ``ankle_roll_joints``; L is
+  ``leg_length_joints`` or, when ``mapped_joints`` is given, the knee-map
+  reading, as ``mapped_leg_length_pos_limits`` takes it. Every list is left then
+  right. ``shrink`` moves each edge inwards by a margin [rad]: keys
+  ``foot_tibia`` and ``crank``.
+  """
+
+  def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRlEnv):
+    params = cfg.params
+    asset: Entity = env.scene[params["asset_cfg"].name]
+    names = list(asset.joint_names)
+    ankles, femurs, knees = zip(*params["ankle_pitch_joints"], strict=True)
+    self.ankle_ids, self.femur_ids, self.knee_ids = (
+      torch.as_tensor([names.index(n) for n in group], device=env.device)
+      for group in (ankles, femurs, knees)
+    )
+    self.roll_ids = torch.as_tensor(
+      [names.index(n) for n in params["ankle_roll_joints"]],
+      device=env.device,
+      dtype=torch.long,
+    )
+
+    mapped_joints = params.get("mapped_joints") or ()
+    self.mapped = (
+      _MappedLegLength(asset, mapped_joints, env.device) if mapped_joints else None
+    )
+    if self.mapped is None:
+      self.length_ids = torch.as_tensor(
+        [names.index(n) for n in params["leg_length_joints"]],
+        device=env.device,
+        dtype=torch.long,
+      )
+
+    limits = params["limits"]
+    foot_tibia = limits["foot_tibia_collision"]
+    crank = limits["crank_bar_collision"]
+    shrink = params.get("shrink") or {}
+    self.ft_b0j5 = foot_tibia["b0j5"]
+    self.ft_slope = foot_tibia["dj4ndj5"]
+    self.cb_b0l = crank["b0l"]
+    self.cb_dl = crank["dj4dl"]
+    self.cb_dj5 = crank["dj4dj5"]
+    self.ft_norm = (1.0 + self.ft_slope**2) ** 0.5
+    self.cb_norm = (1.0 + self.cb_dj5**2) ** 0.5
+    self.ft_margin = shrink.get("foot_tibia", 0.0)
+    self.cb_margin = shrink.get("crank", 0.0)
+
+  def __call__(
+    self,
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg,
+    limits: dict[str, dict[str, float]],
+    ankle_pitch_joints: Sequence[tuple[str, str, str]],
+    ankle_roll_joints: Sequence[str],
+    leg_length_joints: Sequence[str] = (),
+    mapped_joints: Sequence[tuple[str, str]] = (),
+    shrink: dict[str, float] | None = None,
+  ) -> torch.Tensor:
+    del limits, ankle_pitch_joints, ankle_roll_joints  # Resolved in __init__.
+    del leg_length_joints, mapped_joints, shrink
+    asset: Entity = env.scene[asset_cfg.name]
+    joint_pos = asset.data.joint_pos
+    j4n = joint_pos[:, self.ankle_ids]  # each (num_envs, 2)
+    j4 = (
+      j4n
+      + KANGAROO_TIBIA_PITCH_OFFSET
+      + joint_pos[:, self.femur_ids]
+      - joint_pos[:, self.knee_ids]
+    )
+    j5 = joint_pos[:, self.roll_ids]
+    if self.mapped is None:
+      leg_length = joint_pos[:, self.length_ids]
+    else:
+      leg_length = self.mapped.length(asset)
+
+    # Signed distances past each edge [rad], positive when violated.
+    foot_tibia = (
+      self.ft_b0j5 + self.ft_slope * j5.abs() - j4n
+    ) / self.ft_norm + self.ft_margin
+    crank_bar = (
+      j4 + self.cb_dj5 * j5.abs() - self.cb_b0l - self.cb_dl * leg_length
+    ) / self.cb_norm + self.cb_margin
+    foot_tibia, crank_bar = foot_tibia.clamp(min=0.0), crank_bar.clamp(min=0.0)
+
+    log = env.extras["log"]
+    for name, v in (("foot_tibia", foot_tibia), ("crank_bar", crank_bar)):
+      worst = v.amax(dim=1)
+      log[f"Metrics/ankle_collision_{name}_violation_mean"] = worst.mean()
+      log[f"Metrics/ankle_collision_{name}_violation_max"] = worst.max()
+    return (foot_tibia + crank_bar).sum(dim=1)

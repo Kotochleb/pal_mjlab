@@ -26,7 +26,6 @@ from pal_mjlab.robots.pal_kangaroo_full.actuator import (
 )
 from pal_mjlab.robots.pal_kangaroo_full.lut_maps import TransmissionMaps
 from pal_mjlab.robots.pal_kangaroo_full.spec_edits import (
-  add_collision_capsules,
   delete_equalities,
   delete_joints,
   delete_subtrees,
@@ -75,15 +74,10 @@ LOWER_BODY_JOINT_ORDER: tuple[str, ...] = tuple(
 
 KANGAROO_FULL_PATH = PAL_MJLAB_SRC_PATH / "robots" / "pal_kangaroo_full" / "xmls"
 KANGAROO_FULL_XML = KANGAROO_FULL_PATH / "kangaroo_full_tendons.xml"
-KANGAROO_FULL_XML_OVER_CONSTRAINED = (
-  KANGAROO_FULL_PATH / "kangaroo_full_tendons_over_constarined.xml"
-)
 
-MjcfVariant = Literal["tendons", "tendons_over_constrained"]
-_MJCF_XML_PATHS: dict[MjcfVariant, Path] = {
-  "tendons": KANGAROO_FULL_XML,
-  "tendons_over_constrained": KANGAROO_FULL_XML_OVER_CONSTRAINED,
-}
+# A single MJCF now; the axis stays so task ids keep their "-Mjcf-Tendons-".
+MjcfVariant = Literal["tendons"]
+_MJCF_XML_PATHS: dict[MjcfVariant, Path] = {"tendons": KANGAROO_FULL_XML}
 
 LUT_TRANSMISSION_DIR = KANGAROO_FULL_PATH.parent / "transmission"
 
@@ -99,11 +93,7 @@ def load_transmission_maps() -> TransmissionMaps:
   return TransmissionMaps.load(LUT_TRANSMISSION_DIR)
 
 
-for _path in (
-  KANGAROO_FULL_XML,
-  KANGAROO_FULL_XML_OVER_CONSTRAINED,
-):
-  assert _path.exists(), f"Missing: {_path}"
+assert KANGAROO_FULL_XML.exists(), f"Missing: {KANGAROO_FULL_XML}"
 assert TransmissionMaps.available(LUT_TRANSMISSION_DIR), (
   f"Missing transmission maps in {LUT_TRANSMISSION_DIR}"
 )
@@ -176,7 +166,6 @@ def get_kangaroo_full_spec(
   lower_body: LowerBody = False,
 ) -> mujoco.MjSpec:
   spec = mujoco.MjSpec.from_file(str(_MJCF_XML_PATHS[mjcf]))
-  add_collision_capsules(spec)
   if lower_body:
     delete_subtrees(spec, _ARM_BASE_LINK_NAMES)
   if femur_closure == "prismatic":
@@ -550,10 +539,12 @@ def lut_actuator(
       ),
       "ankle": LutMechanismCfg(
         source_joint_names=("leg_right_4_joint", "leg_right_5_joint"),
-        target_actuator_names=("leg_right_5_actuator", "leg_right_4_actuator"),
+        # ankle_xy_jacobian_map.npz rows are (4, 5) in right-leg order since the
+        # 2026-11 regeneration; the mirrored left mechanism swaps them, as hip XY.
+        target_actuator_names=("leg_right_4_actuator", "leg_right_5_actuator"),
         context_joint_names=("leg_right_knee_joint",),
         side_target_actuator_names={
-          "left": ("leg_left_4_actuator", "leg_left_5_actuator"),
+          "left": ("leg_left_5_actuator", "leg_left_4_actuator"),
         },
       ),
       "leg_length": LutMechanismCfg(
@@ -620,36 +611,30 @@ FEMUR_JOINT_REF = 1.206077
 SIMPLE_ANKLE_PITCH_OFFSET = 1.211271
 
 INIT_STATE = EntityCfg.InitialStateCfg(
-  pos=(0.0, 0.0, 0.93),
+  pos=(0.0, 0.0, 0.9),
   rot=(1.0, 0.0, 0.0, 0.0),
-  # Leg length, femur and knee read in the simple model's coordinates (joint
-  # refs in the tendon MJCFs). leg_*_4_joint is still measured off the shank,
-  # see SIMPLE_ANKLE_PITCH_OFFSET.
   joint_pos={
-    "leg_left_1_joint": 0.000145,
-    "leg_right_1_joint": -0.000179,
-    "leg_left_2_joint": 0.060076,
-    "leg_right_2_joint": 0.060163,
-    "leg_left_3_joint": 0.008375,
-    "leg_right_3_joint": -0.008862,
-    "leg_left_length_joint": 0.577749,
-    "leg_right_length_joint": 0.577365,
-    "leg_left_4_joint": -0.423300,
-    "leg_right_4_joint": -0.424201,
-    "leg_left_5_joint": 0.002416,
-    "leg_right_5_joint": -0.001908,
-    "leg_left_femur_joint": 0.863559,
-    "leg_right_femur_joint": 0.862781,
-    "leg_left_knee_joint": 1.727239,
-    "leg_right_knee_joint": 1.725683,
+    "leg_left_1_joint": -0.01212,
+    "leg_right_1_joint": 0.01212,
+    "leg_.*_2_joint": 0.05170,
+    "leg_left_3_joint": 0.03999,
+    "leg_right_3_joint": -0.03999,
+    "leg_.*_length_joint": 0.60060,
+    "leg_.*_femur_joint": 0.91121,
+    "(.*_femur_triangle|leg_.*_5_joint)": 0.0,
+    ".*_butterfly_decoupler_joint": 0.29490,
+    ".*_butterfly_(l|r)": -0.04707,
+    "leg_.*_length_actuator": 0.02828,
+    "leg_.*_knee_joint": 1.82248,
+    "leg_.*_4_joint": -0.36361,
     "arm_left_1_joint": 0.24,
     "arm_right_1_joint": -0.24,
     "arm_.*_2_joint": 1.32,
     "arm_left_3_joint": 1.57,
     "arm_right_3_joint": -1.57,
     "arm_.*_4_joint": 0.8,
-    "pelvis_1_joint": -0.000729,
-    "pelvis_2_joint": -0.000011,
+    "pelvis_1_joint": 0.0,
+    "pelvis_2_joint": 0.0,
   },
   joint_vel={".*": 0.0},
 )

@@ -126,8 +126,8 @@ _TRAINING_PEBBLE_DENSITY = 350.0 / 9.0
 # Flat frame around the validation staircase inside its tile [m].
 _STAIRS_BORDER_WIDTH = 0.1
 
-# Torso collision capsule every kangaroo model carries (on pelvis_2_link; see
-# pal_kangaroo_full.spec_edits.add_collision_capsules).
+# Torso collision capsule every kangaroo model carries (on pelvis_2_link,
+# defined in each kangaroo MJCF).
 _TORSO_COLLISION_GEOM = "pelvis_2_collision"
 
 # Line-following target line in the viewer: hovers just above the treads.

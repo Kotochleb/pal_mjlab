@@ -226,8 +226,8 @@ class FullModelMotionCommand(MotionCommand):
     joint observation space instead of every passive loop joint: the source
     joints in source order, relative to the default pose like
     ``joint_state_with_mapped_leg_length`` (``mapped_joints`` rebuilt from
-    their knee through the leg-length map) and, for ``ankle_femur_pairs``,
-    with the ankle pitch shifted by the femur like ``ankle_femur_normalized``.
+    their knee through the leg-length map) and, for ``ankle_pitch_joints``,
+    with the ankle pitch converted like ``ankle_femur_normalized``.
     It so has the simple tracking command's layout.
   - Reset clipping and ``joint_position_range`` noise apply only to joints
     outside the closed loops; loop joints are written as converted, so a reset
@@ -288,9 +288,12 @@ class FullModelMotionCommand(MotionCommand):
       length_default, _ = _leg_length_and_slope(leg, default[k : k + 1])
       pos[:, column] = length - length_default
       vel[:, column] = slope * qd[:, k]
-    for ankle, femur in self.cfg.ankle_femur_pairs:
-      f = joint_names.index(femur)
-      pos[:, self.cfg.source_joint_names.index(ankle)] -= q[:, f] - default[f]
+    for ankle, femur, knee in self.cfg.ankle_pitch_joints:
+      f, k = joint_names.index(femur), joint_names.index(knee)
+      # j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee, relative to default.
+      pos[:, self.cfg.source_joint_names.index(ankle)] += (q[:, f] - default[f]) - (
+        q[:, k] - default[k]
+      )
     return pos, vel
 
   @property
@@ -336,8 +339,9 @@ class FullModelMotionCommandCfg(MotionCommandCfg):
   """Tendon equality lengths the env pins at reset (``enforce_tendon_lengths``)."""
   mapped_joints: tuple[tuple[str, str], ...] = ()
   """(missing joint, knee) pairs, as ``joint_state_with_mapped_leg_length``."""
-  ankle_femur_pairs: tuple[tuple[str, str], ...] = ()
-  """(ankle, femur) pairs, as ``ankle_femur_normalized``; empty for raw ankles."""
+  ankle_pitch_joints: tuple[tuple[str, str, str], ...] = ()
+  """(ankle, femur, knee) per leg, as ``ankle_femur_normalized``; empty for raw
+  ankles."""
 
   @classmethod
   def from_motion_cfg(

@@ -20,10 +20,7 @@ from .rl_cfg import pal_kangaroo_full_ppo_runner_cfg
 # default has no curriculum suffix).
 _TRANSMISSION_VARIANTS = {"Joint": "joint", "Actuator": "actuator", "Lut": "lut"}
 _FEMUR_CLOSURE_VARIANTS = {"Prismatic": "prismatic", "Linkage": "linkage"}
-_MJCF_VARIANTS = {
-  "Tendons": "tendons",
-  "TendonsOverConstrained": "tendons_over_constrained",
-}
+_MJCF_VARIANTS = {"Tendons": "tendons"}
 _BODY_VARIANTS = {"FullBody": False, "LowerBody": True}
 _ANKLE_OBS_VARIANTS = {"AnkleRaw": False, "AnkleNormalized": True}
 # The native <position> element / an ideal clamped PD ("Builtin") or
@@ -61,26 +58,8 @@ for _terrain, _env_cfg_fn, _curriculum_variants in (
         # constants.py's _leg_actuators raises for this combo).
         continue
       for _mjcf_name, _mjcf in _MJCF_VARIANTS.items():
-        if _femur_closure == "linkage" and _mjcf == "tendons_over_constrained":
-          # kangaroo_full_tendons_over_constarined.xml never defines the
-          # hip_xy_link/femur_rod tendons that close the leg-length loop
-          # under "linkage" (only kangaroo_full_tendons.xml does) -- with
-          # them absent, get_kangaroo_full_spec still deletes the
-          # leg_.*_length_connect equality and leg_.*_length_joint for
-          # "linkage", leaving that loop with nothing to close it at all.
-          # Not a valid combination until the XML gets those tendons.
-          continue
-        # ankle_normalized is only a real choice for "tendons" -- env_cfgs.py
-        # ignores it for "tendons_over_constrained" (its extra closed loops
-        # already pin leg_.*_4_joint to the shank directly, see the
-        # ankle_normalized comment there), so registering both would just
-        # produce two task ids for the same env. Collapse to the one raw
-        # variant there instead.
-        _ankle_obs_items = (
-          _ANKLE_OBS_VARIANTS.items() if _mjcf == "tendons" else (("AnkleRaw", False),)
-        )
         for _body_name, _lower_body in _BODY_VARIANTS.items():
-          for _ankle_obs_name, _ankle_normalized in _ankle_obs_items:
+          for _ankle_obs_name, _ankle_normalized in _ANKLE_OBS_VARIANTS.items():
             _actuator_model_items = (
               _JOINT_ACTUATOR_MODEL_VARIANTS.items()
               if _transmission == "joint"
@@ -133,8 +112,6 @@ for _terrain, _env_cfg_fn, _curriculum_variants in (
 # choice, so ids spell out one transmission and no AnkleObs.
 for _femur_closure_name, _femur_closure in _FEMUR_CLOSURE_VARIANTS.items():
   for _mjcf_name, _mjcf in _MJCF_VARIANTS.items():
-    if _femur_closure == "linkage" and _mjcf == "tendons_over_constrained":
-      continue  # See the matching skip above.
     for _body_name, _lower_body in _BODY_VARIANTS.items():
       for _actuator_model_name, _actuator_model in _ACTUATOR_MODEL_VARIANTS.items():
         _variant = {

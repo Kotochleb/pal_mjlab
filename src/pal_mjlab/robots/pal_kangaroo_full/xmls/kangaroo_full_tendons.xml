@@ -143,9 +143,11 @@
           <inertial pos="-0.02593 -1e-06 0.001466" quat="0.99984 0 -0.0179004 0" mass="1.24856" diaginertia="0.00539676 0.004808 0.00324424"/>
           <joint name="pelvis_1_joint" pos="0 0 0" axis="0 0 -1" range="-0.349066 0.349066" actuatorfrcrange="-100 100"/>
           <body name="pelvis_2_link" pos="-0.0591 0 0" quat="0.707105 0 -0.707108 0">
+            <geom name="pelvis_2_collision" class="collision" size="0.163724 0.162985" pos="4.78e-07 -1.674e-06 0.234507" quat="1 -3.971e-06 -1.1919e-05 0" density="0"/>
             <inertial pos="0 0 -0.011237" quat="0.0905443 0.701286 -0.0905443 0.701286" mass="0.438705" diaginertia="0.001283 0.000678889 0.000634111"/>
             <joint name="pelvis_2_joint" pos="0 0 0" axis="0 0 -1" range="-1.309 1.309" actuatorfrcrange="-100 100"/>
             <body name="torso_link" pos="0 0 0.0061">
+              <site name="torso_up_cameras_frame" pos="0 0 0.41929529865494314" quat="1 0 0 0"/>
               <inertial pos="-0.008953 0.001581 0.216619" quat="0.999943 0.00619727 0.00134963 -0.0085383" mass="15.1027" diaginertia="0.342274 0.311149 0.128841"/>
               <body name="arm_left_base_link" pos="0 0.105954 0.384396" quat="0.642802 -0.766033 1.86923e-06 1.63502e-07">
                 <inertial pos="0 0 0" mass="9.05e-07" diaginertia="0 0 0"/>
@@ -159,6 +161,7 @@
                       <inertial pos="-0.00706385 -0.00303013 -0.0572396" quat="0.991251 -0.0809737 0.0910312 0.0507756" mass="1.17879" diaginertia="0.00192065 0.00177272 0.000875276"/>
                       <joint name="arm_left_3_joint" pos="0 0 0" axis="0 0 -1" range="-2.61799 2.61799" actuatorfrcrange="-43 43"/>
                       <body name="arm_left_4_link" pos="-0.03711 -0.02 -0.17011" quat="9.38184e-07 0.707105 9.38187e-07 -0.707108">
+                        <geom name="arm_left_4_collision" class="collision" size="0.054849 0.219217" pos="0.210245999 -0.016749573 -0.0171982" quat="0.733111503 0.053200003 0.678024545 -1.63e-07" density="0"/>
                         <inertial pos="0.0752641 -0.0079317 -0.023427" quat="0.573967 0.373833 0.602191 0.410095" mass="1.43535" diaginertia="0.0210305 0.0210101 0.00117153"/>
                         <joint name="arm_left_4_joint" pos="0 0 0" axis="0 0 1" range="-1.1345 2.4435" actuatorfrcrange="-43 43"/>
                         <body name="arm_left_tool_link" pos="0.35 -0.02 -0.0255"/>
@@ -189,6 +192,7 @@
                       <inertial pos="-0.00706385 -0.00303013 -0.0572396" quat="0.991251 -0.0809737 0.0910312 0.0507756" mass="1.17879" diaginertia="0.00192065 0.00177272 0.000875276"/>
                       <joint name="arm_right_3_joint" pos="0 0 0" axis="0 0 -1" range="-2.61799 2.61799" actuatorfrcrange="-43 43"/>
                       <body name="arm_right_4_link" pos="-0.03711 -0.02 -0.17011" quat="9.38184e-07 0.707105 9.38187e-07 -0.707108">
+                        <geom name="arm_right_4_collision" class="collision" size="0.0559132 0.220143" pos="0.210649 -0.017237173 -0.0265895" quat="0.717523766 0.051388521 0.694635778 -1.318e-06" density="0"/>
                         <inertial pos="0.0752641 -0.0079317 -0.023427" quat="0.573967 0.373833 0.602191 0.410095" mass="1.43535" diaginertia="0.0210305 0.0210101 0.00117153"/>
                         <joint name="arm_right_4_joint" pos="0 0 0" axis="0 0 1" range="-1.1345 2.4435" actuatorfrcrange="-43 43"/>
                         <body name="arm_right_tool_link" pos="0.35 -0.02 -0.0255"/>
@@ -213,8 +217,6 @@
             <site name="imu" pos="0.071 -0.0014 0.0261" quat="0 0.7071067811865476 -0.7071067811865475 0"/>
             <site name="pelvis_2_link" pos="0 0 0" quat="1.0 0 0 0"/>
             <site name="torso_link" pos="0 0 0.0061" quat="1.0 0 0 0"/>
-            <!-- Between the front/rear upper RGBD cameras in x, centred in y, at their height. -->
-            <site name="torso_up_cameras_frame" pos="0 0 0.41929529865494314" quat="1.0 0 0 0"/>
             <site name="torso_front_up_rgbd_camera_bottom_screw_frame" pos="0.1056 0 0.41376999999999997" quat="0.9659256678396476 0 0.2588196364430847 0"/>
             <site name="torso_front_up_rgbd_camera_link" pos="0.1210298760453117 0.0175 0.41929529865494314" quat="0.9659256678396476 0 0.2588196364430847 0"/>
             <site name="torso_front_up_rgbd_camera_depth_frame" pos="0.1210298760453117 0.0175 0.41929529865494314" quat="0.9659256678396476 0 0.2588196364430847 0"/>
@@ -326,9 +328,10 @@
         <geom material="mtl_left_hip_z_motor" mesh="left_hip_z_motor" class="visual" pos="" quat=""/>
       </body>
       <site name="left_hip_z_slider_connect_a" pos="-0.1148 0.0988312 -0.0296"/>
-      <body name="leg_left_1_link" pos="-0.01469 0.08 -0.0166">
+      <body name="leg_left_1_link" pos="-0.01469 0.08 -0.0166" quat="0.9999999990153139 0 0 -4.437761000260126e-05">
+        <geom name="leg_left1_1_collision" class="collision" size="0.04" fromto="0.069690506 -0.034993815 -0.0719 0.069690506 -0.034993815 -0.0569" density="0"/>
         <inertial pos="0.010057 -0.000187 -0.09373" quat="0.999312 -0.016951 -0.0328248 0.00338385" mass="0.594262" diaginertia="0.00197802 0.00145996 0.000588024"/>
-        <joint name="leg_left_1_joint" range="-0.27658727 0.7335334"/>
+        <joint name="leg_left_1_joint" range="-0.261799 0.698132"/>
         <site name="left_hip_xy_r_slider_connect_a" pos="0.0625 -0.035 -0.06685"/>
         <site name="left_hip_xy_l_slider_connect_a" pos="0.0625 0.035 -0.06685"/>
         <body name="left_hip_xy_bracket_l" pos="0.0625 0.035 -0.06685" quat="0.707107 0 0.707107 0">
@@ -355,19 +358,19 @@
           </body>
           <geom material="mtl_hip_xy_bracket_r" mesh="hip_xy_bracket_r" class="visual" pos="" quat=""/>
         </body>
-        <body name="leg_left_2_link" pos="0.015 0 -0.1595">
+        <body name="leg_left_2_link" pos="0.015 0 -0.1595" quat="0.9999999168071337 0 -0.0004079040643875852 0">
           <inertial pos="-0.005561 2e-05 -0.00013" quat="0.5 0.5 0.5 0.5" mass="0.112156" diaginertia="0.000111 0.000108 9e-06"/>
-          <joint name="leg_left_2_joint" axis="0 1 0" range="-0.742 0.772"/>
+          <joint name="leg_left_2_joint" axis="0 1 0" range="-0.7122360412106672 0.7474066273454434"/>
           <body name="leg_left_3_link">
             <inertial pos="-0.016275 0.046831 -0.035549" quat="0.244308 0.559272 -0.322226 0.72367" mass="1.6493" diaginertia="0.00978748 0.00714003 0.00458248"/>
-            <joint name="leg_left_3_joint" axis="1 0 0" range="-0.467 0.413"/>
-            <site name="left_hip_xy_r_slider_connect_b" pos="0.05965 -0.035 0" quat="1.0 0 0 0"/>
-            <site name="left_hip_xy_l_slider_connect_b" pos="0.05965 0.035 0" quat="1.0 0 0 0"/>
-            <body name="left_hip_xy_cross_l" pos="0.05965 0.035 0" quat="0 0.707107 -0.707107 0">
+            <joint name="leg_left_3_joint" axis="1 0 0" range="-0.4378298345125064 0.4378298345125064"/>
+            <site name="left_hip_xy_r_slider_connect_b" pos="0.06 -0.035 0" quat="1.0 0 0 0"/>
+            <site name="left_hip_xy_l_slider_connect_b" pos="0.06 0.035 0" quat="1.0 0 0 0"/>
+            <body name="left_hip_xy_cross_l" pos="0.06 0.035 0" quat="0 0.707107 -0.707107 0">
               <inertial pos="0.000484 0.000292 0.000547" quat="0.5 0.5 -0.5 0.5" mass="0.064784" diaginertia="1.8e-05 1.7e-05 3e-06"/>
               <geom material="mtl_left_hip_xy_cross_l" mesh="left_hip_xy_cross_l" class="visual" pos="" quat=""/>
             </body>
-            <body name="left_hip_xy_cross_r" pos="0.05965 -0.035 0" quat="0 0.707107 -0.707107 0">
+            <body name="left_hip_xy_cross_r" pos="0.06 -0.035 0" quat="0 0.707107 -0.707107 0">
               <inertial pos="0.000484 0.000292 0.000547" quat="0.5 0.5 -0.5 0.5" mass="0.064784" diaginertia="1.8e-05 1.7e-05 3e-06"/>
               <geom material="mtl_left_hip_xy_cross_r" mesh="left_hip_xy_cross_r" class="visual" pos="" quat=""/>
             </body>
@@ -410,15 +413,16 @@
                 <geom material="mtl_hip_xy_link" mesh="hip_xy_link" class="visual" pos="" quat=""/>
               </body>
               <site name="left_hip_xy_link_connect_a" pos="-0.07583 -0.08646 0" quat="0.6666418021136001 0 0 0.7453782312857893"/>
-              <body name="leg_left_length_link" pos="0.000925140579638 -0.00530445256618 0" quat="0.704473079775370 -0.704473079775370 -0.060972779761178 0.060972779761178">
+              <body name="leg_left_length_link" pos="1.6871692806730287e-08 -9.673674672416865e-08 1.6097047558897065e-16" quat="0.7044730797753701 -0.7044730797753701 -0.06097277976117801 0.06097277976117801">
                 <inertial mass="0.01" pos="0 0 0" diaginertia="8.58333e-05 8.58333e-05 5e-06"/>
-                <joint name="leg_left_length_joint" type="slide" ref="-0.005385" range="0.142753 0.724946"/>
+                <joint name="leg_left_length_joint" type="slide" range="0.14275357388013976 0.7249465738801397"/>
                 <site name="leg_left_length_connect_a"/>
                 <geom size="5e-05 0.291097" pos="0 0 -0.291097" type="cylinder" class="visual"/>
               </body>
-              <body name="leg_left_femur_link">
+              <body name="leg_left_femur_link" quat="0.823609311332404 0 0 -0.5671575638978671">
+                <geom name="leg_left_femur_collision" class="collision" size="0.0910718 0.2" pos="0.02496886 0.120934778 0.000626775" quat="0.081760593 0.086551209 0.702254424 0.701899436" density="0"/>
                 <inertial pos="0.040023 0.081883 0.000265" quat="0.528917 0.458374 -0.539139 0.468476" mass="2.85287" diaginertia="0.0391432 0.038988 0.00314488"/>
-                <joint name="leg_left_femur_joint" axis="0 0 1" ref="1.206077" range="-0.015653 1.38061"/>
+                <joint name="leg_left_femur_joint" axis="0 0 1" range="0.174533 1.22173"/>
                 <body name="left_femur_triangle" pos="-0.0365418 -0.0162695 0" quat="0.600911 0 0 0.799316">
                   <inertial pos="0.042539 0.008295 -0.000244" quat="0.0476089 0.709999 -0.0358618 0.701675" mass="0.107984" diaginertia="0.000117013 0.000110186 2.48015e-05"/>
                   <joint name="left_femur_triangle" pos="0 0 0" axis="0 0 -1" range="-3.14159 3.14159"/>
@@ -447,27 +451,29 @@
                     <site name="left_ankle_tibia_bar_r_connect_a" pos="-0.0521478 -0.0296751 -0.043" quat="0.999966 0 0 -0.00819572"/>
                   </body>
                 </body>
-                <body name="left_femur_slider" pos="0.0305074 0.245497 0" quat="0 0 -0.707107 -0.707107">
+                <body name="left_femur_slider" pos="0.0305074 0.24629629521736257 1.7747919075774057e-19" quat="0 0 -0.707107 -0.707107">
                   <inertial pos="-0.001557 0.000208 -0.034495" quat="0.995827 -0.00689425 -0.0640447 0.0646438" mass="0.582003" diaginertia="0.000350609 0.000343893 0.000138497"/>
-                  <joint name="leg_left_length_actuator" pos="0 0 0" axis="0 0 -1" type="slide" range="0 0.15"/>
+                  <joint name="leg_left_length_actuator" pos="0 0 0" axis="0 0 -1" type="slide" range="0 0.1506"/>
                   <geom material="mtl_femur_slider" mesh="femur_slider" class="visual" pos="" quat=""/>
                   <site name="left_femur_slider" pos="0 0 0" quat="1.0 0 0 0"/>
                   <site name="left_knee_rods_connect_a"/>
                 </body>
-                <body name="leg_left_knee_link" pos="0.0725074 0.373018 0">
+                <body name="leg_left_knee_link" pos="0.0725074 0.373018 0" quat="0.3542660172310204 0 0 0.9351446888237511">
+                  <geom name="leg_left_knee_collision" class="collision" size="0.04" fromto="-0.199411549 0.267409305 -3.966e-06 0.056759848 0.013251353 1.5799e-05" density="0"/>
+                  <geom name="leg_left_knee_bar_collision" class="collision" size="0.05" fromto="-0.047932684 -0.009569111 6.411e-06 -0.20108291 0.267098574 -4.115e-06" density="0"/>
                   <!-- Mass of this link is tibia link + two tibia bars plus half of knee rods -->
                   <inertial pos="-0.043384 0.113356 -5.8e-05" quat="0.333064 0.622893 -0.333075 0.624606" mass="1.1" diaginertia="0.011253 0.0110503 0.000445683"/>
-                  <joint name="leg_left_knee_joint" axis="0 0 -1" ref="2.41734" range="0.46734 2.41734"/>
+                  <joint name="leg_left_knee_joint" axis="0 0 -1" range="0.46733452635907136 2.4173345263590713"/>
                   <body name="left_leg_ankle_cross" pos="-0.192846 0.32743 0" quat="0.683416 -0.683416 -0.181501 0.181501">
                     <inertial pos="-0.007727 0 0" quat="0 0.707107 0 0.707107" mass="0.086323" diaginertia="3.7e-05 3.5e-05 6e-06"/>
                     <body name="left_ankle">
                       <body name="left_ankle_connection_frame" quat="1.76763e-09 -0.173648 -3.11681e-10 -0.984808">
-                        <body name="leg_left_4_link" quat="-0.173648 0 0.984808 0">
+                        <body name="leg_left_4_link" quat="-0.18181217248280077 0 0.9833332771431488 0">
                           <inertial pos="-0.00759995 -6.94998e-09 5.88281e-08" quat="3.61787e-06 0.707107 3.61787e-06 0.707106" mass="0.0905838" diaginertia="2.98863e-05 2.92763e-05 4.05264e-06"/>
-                          <joint name="leg_left_4_joint" pos="0 0 0" axis="0 1 0" range="-0.707 0.744" actuatorfrcrange="-140 140"/>
+                          <joint name="leg_left_4_joint" pos="0 0 0" axis="0 1 0" range="-0.9984032366034042 0.744" actuatorfrcrange="-140 140"/>
                           <body name="leg_left_5_link">
                             <inertial pos="0.00560127 -5.98529e-06 -0.0297244" quat="-8.95501e-06 0.58162 -1.58775e-05 0.813461" mass="0.61563" diaginertia="0.0019868 0.00170803 0.000338695"/>
-                            <joint name="leg_left_5_joint" pos="0 0 0" axis="-1 0 0" range="-0.472 0.45" actuatorfrcrange="-82 82"/>
+                            <joint name="leg_left_5_joint" pos="0 0 0" axis="-1 0 0" range="-0.4246448819195831 0.4246448819195831" actuatorfrcrange="-82 82"/>
                             <body name="leg_left_5_aligned_link" quat="0.984808 0 -0.173648 0">
                               <body name="left_sole_link" pos="0 0 -0.0425">
                                 <body name="left_foot_upper_left" pos="0.115 0.045 0"/>
@@ -477,6 +483,11 @@
                               </body>
                             </body>
                             <body name="leg_left_foot_link" pos="0 0 -0.034" quat="0.9848078 0 -0.1736482 0">
+                              <body name="leg_left_foot_collision_avoidance_capsule_link" pos="0.000882165 -3.907e-06 0.000204824" quat="0.999996509 -2.915e-06 -0.002642157 4.3918e-05">
+                                <geom name="left_foot_avoidance_collision_0" class="foot_capsule" size="0.03" fromto="-0.088 -0.055 0.02 0.112 -0.055 0.02"/>
+                                <geom name="left_foot_avoidance_collision_1" class="foot_capsule" size="0.03" fromto="-0.088 0.055 0.02 0.112 0.055 0.02"/>
+                              </body>
+                              <site name="left_foot_aligned" pos="0.010876416190891688 -2.927065753825201e-06 -0.009819918169148291" quat="0.999999000983776 -2.8612591320729935e-06 -0.0014128319698328506 4.3921390374791874e-05" size="0.008" rgba="0 1 1 1"/>
                               <geom name="left_foot0_collision" class="foot_capsule" fromto="-0.0830 -0.035 0 0.110 -0.0330 0"/>
                               <geom name="left_foot2_collision" class="foot_capsule" fromto="-0.0975 -0.021 0 0.120 -0.0215 0"/>
                               <geom name="left_foot4_collision" class="foot_capsule" fromto="-0.0985 -0.007 0 0.122 -0.0065 0"/>
@@ -491,9 +502,9 @@
                             <geom material="mtl_leg_7_link" mesh="leg_7_link" class="visual" pos="" quat=""/>
                             <site name="leg_left_5_link" pos="0 0 0" quat="1.0 0 0 0"/>
                             <site name="leg_left_5_aligned_link" pos="0 0 0" quat="0.9848077530122079 0 -0.17364817766693036 0"/>
-                            <site name="left_ankle_tibia_bar_l_connect_b" pos="-0.05999128289808573 0.0339 -1.9396954590078508e-05"
+                            <site name="left_ankle_tibia_bar_l_connect_b" pos="-0.06 0.035 -1.9396954590078508e-05"
                               quat="0.12278780396897834 -0.12278780396896732 0.6963642403200229 0.696364240320015"/>
-                            <site name="left_ankle_tibia_bar_r_connect_b" pos="-0.05999128289808573 -0.0339 -1.9396954590078508e-05"
+                            <site name="left_ankle_tibia_bar_r_connect_b" pos="-0.06 -0.035 -1.9396954590078508e-05"
                               quat="0.12278780396897834 -0.12278780396896732 0.6963642403200229 0.696364240320015"/>
                             <site name="left_sole_link" pos="0.01453585609134092 0 -0.03993693638340111" quat="0.9848077530122079 0 -0.17364817766693036 0"/>
                             <site name="left_foot_upper_left" pos="0.12260050748172038 0.045 -0.0006046199009492118" quat="0.9848077530122079 0 -0.17364817766693036 0"/>
@@ -539,9 +550,10 @@
         </body>
       </body>
       <site name="right_hip_z_slider_connect_a" pos="-0.1148 -0.0988312 -0.0296"/>
-      <body name="leg_right_1_link" pos="-0.01469 -0.08 -0.0166">
+      <body name="leg_right_1_link" pos="-0.01469 -0.08 -0.0166" quat="0.9999999990195478 0 0 4.4282098949949384e-05">
+        <geom name="leg_right1_1_collision" class="collision" size="0.04" fromto="0.069690499 0.034993828 -0.0719 0.069690499 0.034993828 -0.0569" density="0"/>
         <inertial pos="0.010057 0.000187 -0.09373" quat="0.999312 0.016951 -0.0328248 -0.00338385" mass="0.594262" diaginertia="0.00197802 0.00145996 0.000588024"/>
-        <joint name="leg_right_1_joint" range="-0.7335334 0.27658727"/>
+        <joint name="leg_right_1_joint" range="-0.698132 0.261799"/>
         <site name="right_hip_xy_r_slider_connect_a" pos="0.0625 -0.035 -0.06685"/>
         <site name="right_hip_xy_l_slider_connect_a" pos="0.0625 0.035 -0.06685"/>
 
@@ -570,14 +582,14 @@
           <geom material="mtl_hip_xy_bracket_l" mesh="hip_xy_bracket_l" class="visual" pos="" quat=""/>
         </body>
 
-        <body name="leg_right_2_link" pos="0.015 0 -0.1595">
+        <body name="leg_right_2_link" pos="0.015 0 -0.1595" quat="0.9999999168071337 0 -0.0004079040643965806 0">
           <inertial pos="-0.005561 2e-05 -0.00013" quat="0.5 0.5 0.5 0.5" mass="0.112156" diaginertia="0.000111 0.000108 9e-06"/>
-          <joint name="leg_right_2_joint" axis="0 1 0" range="-0.742 0.772"/>
+          <joint name="leg_right_2_joint" axis="0 1 0" range="-0.7122360412106672 0.7474066273454434"/>
           <body name="leg_right_3_link">
             <inertial pos="-0.016275 -0.046831 -0.035549" quat="0.559272 0.244308 -0.72367 0.322226" mass="1.6493" diaginertia="0.00978748 0.00714003 0.00458248"/>
-            <joint name="leg_right_3_joint" axis="1 0 0" range="-0.467 0.413"/>
-            <site name="right_hip_xy_r_slider_connect_b" pos="0.05965 -0.035 0" quat="1.0 0 0 0"/>
-            <site name="right_hip_xy_l_slider_connect_b" pos="0.05965 0.035 0" quat="1.0 0 0 0"/>
+            <joint name="leg_right_3_joint" axis="1 0 0" range="-0.4378298345125064 0.4378298345125064"/>
+            <site name="right_hip_xy_r_slider_connect_b" pos="0.06 -0.035 0" quat="1.0 0 0 0"/>
+            <site name="right_hip_xy_l_slider_connect_b" pos="0.06 0.035 0" quat="1.0 0 0 0"/>
             <body name="right_femur_bearing" pos="0 -0.0669 -0.09" quat="0.704553 -0.704549 -0.0600671 -0.0600668">
               <body name="right_ankle_motor_l" pos="-0.06666 -0.05543 0.048" quat="0.228743 0 0 0.973487">
                 <inertial pos="0.000133 0.020649 2e-06" quat="0.703746 0.705813 0.0462663 -0.0665485" mass="0.776604" diaginertia="0.000566409 0.000553678 0.000461913"/>
@@ -617,15 +629,16 @@
               </body>
 
               <site name="right_hip_xy_link_connect_a" pos="-0.07583 -0.08646 0" quat="0.6666418021136001 0 0 0.7453782312857893"/>
-              <body name="leg_right_length_link" pos="0.000925140579638 -0.00530445256618 0" quat="0.704473079775370 -0.704473079775370 -0.060972779761178 0.060972779761178">
+              <body name="leg_right_length_link" pos="1.6871692834485863e-08 -9.673674694621326e-08 1.609704755889707e-16" quat="0.7044730797753701 -0.7044730797753701 -0.06097277976117801 0.06097277976117801">
                 <inertial mass="0.01" pos="0 0 0" diaginertia="8.58333e-05 8.58333e-05 5e-06"/>
-                <joint name="leg_right_length_joint" type="slide" ref="-0.005385" range="0.142753 0.724946"/>
+                <joint name="leg_right_length_joint" type="slide" range="0.14275357388013998 0.7249465738801399"/>
                 <site name="leg_right_length_connect_a"/>
                 <geom size="5e-05 0.291097" pos="0 0 -0.291097" type="cylinder" class="visual"/>
               </body>
-              <body name="leg_right_femur_link">
+              <body name="leg_right_femur_link" quat="0.8236093113324024 0 0 -0.5671575638978695">
+                <geom name="leg_right_femur_collision" class="collision" size="0.0910718 0.2" pos="0.024968982 0.120934797 0.000616409" quat="0.081700269 0.086611568 0.702271212 0.701882218" density="0"/>
                 <inertial pos="0.040023 0.081883 0.000265" quat="0.528917 0.458374 -0.539139 0.468476" mass="2.85287" diaginertia="0.0391432 0.038988 0.00314488"/>
-                <joint name="leg_right_femur_joint" axis="0 0 1" ref="1.206077" range="-0.015653 1.38061"/>
+                <joint name="leg_right_femur_joint" axis="0 0 1" range="0.174533 1.22173"/>
                 <body name="right_femur_triangle" pos="-0.0365418 -0.0162695 0" quat="0.600911 0 0 0.799316">
                   <inertial pos="0.042539 0.008295 -0.000244" quat="0.0476089 0.709999 -0.0358618 0.701675" mass="0.107984" diaginertia="0.000117013 0.000110186 2.48015e-05"/>
                   <joint name="right_femur_triangle" pos="0 0 0" axis="0 0 -1" range="-3.14159 3.14159"/>
@@ -657,27 +670,29 @@
                     <site name="right_ankle_tibia_bar_r_connect_a" pos="-0.0521478 -0.0296751 -0.043" quat="0.999966 0 0 -0.00819572"/>
                   </body>
                 </body>
-                <body name="right_femur_slider" pos="0.0305074 0.245497 0" quat="0 0 -0.707107 -0.707107">
+                <body name="right_femur_slider" pos="0.0305074 0.24629629521736246 1.7747919075771591e-19" quat="0 0 -0.707107 -0.707107">
                   <inertial pos="-0.001557 0.000208 -0.034495" quat="0.995827 -0.00689425 -0.0640447 0.0646438" mass="0.582003" diaginertia="0.000350609 0.000343893 0.000138497"/>
-                  <joint name="leg_right_length_actuator" pos="0 0 0" axis="0 0 -1" type="slide" range="0 0.15"/>
+                  <joint name="leg_right_length_actuator" pos="0 0 0" axis="0 0 -1" type="slide" range="0 0.1506"/>
                   <site name="right_knee_rods_connect_a"/>
                   <geom material="mtl_femur_slider" mesh="femur_slider" class="visual" pos="" quat=""/>
                   <site name="right_femur_slider" pos="0 0 0" quat="1.0 0 0 0"/>
                 </body>
-                <body name="leg_right_knee_link" pos="0.0725074 0.373018 0">
+                <body name="leg_right_knee_link" pos="0.0725074 0.373018 0" quat="0.3542660172310204 0 0 0.9351446888237511">
+                  <geom name="leg_right_knee_collision" class="collision" size="0.04" fromto="-0.199411537 0.267409308 -3.351e-06 0.056759861 0.013251355 -2.0134e-05" density="0"/>
+                  <geom name="leg_right_knee_bar_collision" class="collision" size="0.05" fromto="-0.047932671 -0.009569109 -1.0532e-05 -0.201082897 0.267098576 -3.199e-06" density="0"/>
                   <!-- Mass of this link is tibia link + two tibia bars plus half of knee rods -->
                   <inertial pos="-0.043384 0.113356 -5.8e-05" quat="0.333064 0.622893 -0.333075 0.624606" mass="1.1" diaginertia="0.011253 0.0110503 0.000445683"/>
-                  <joint name="leg_right_knee_joint" axis="0 0 -1" ref="2.41734" range="0.46734 2.41734"/>
+                  <joint name="leg_right_knee_joint" axis="0 0 -1" range="0.46733452635907136 2.4173345263590713"/>
                   <body name="right_leg_ankle_cross" pos="-0.192846 0.32743 0" quat="0.683416 -0.683416 -0.181501 0.181501">
                     <inertial pos="-0.007727 0 0" quat="0 0.707107 0 0.707107" mass="0.086323" diaginertia="3.7e-05 3.5e-05 6e-06"/>
                     <body name="right_ankle">
                       <body name="right_ankle_connection_frame" quat="1.76763e-09 -0.173648 -3.11681e-10 -0.984808">
-                        <body name="leg_right_4_link" quat="-0.173648 0 0.984808 0">
+                        <body name="leg_right_4_link" quat="-0.1818121724829621 0 0.9833332771431188 0">
                           <inertial pos="-0.00759995 -6.94998e-09 5.88281e-08" quat="3.61787e-06 0.707107 3.61787e-06 0.707106" mass="0.0905838" diaginertia="2.98863e-05 2.92763e-05 4.05264e-06"/>
-                          <joint name="leg_right_4_joint" pos="0 0 0" axis="0 1 0" range="-0.744 0.707" actuatorfrcrange="-140 140"/>
+                          <joint name="leg_right_4_joint" pos="0 0 0" axis="0 1 0" range="-0.9984032366034042 0.707" actuatorfrcrange="-140 140"/>
                           <body name="leg_right_5_link">
                             <inertial pos="0.00560127 -5.98529e-06 -0.0297244" quat="-8.95501e-06 0.58162 -1.58775e-05 0.813461" mass="0.61563" diaginertia="0.0019868 0.00170803 0.000338695"/>
-                            <joint name="leg_right_5_joint" pos="0 0 0" axis="-1 0 0" range="-0.472 0.45" actuatorfrcrange="-82 82"/>
+                            <joint name="leg_right_5_joint" pos="0 0 0" axis="-1 0 0" range="-0.4246448819195831 0.4246448819195831" actuatorfrcrange="-82 82"/>
                             <body name="leg_right_5_aligned_link" quat="0.984808 0 -0.173648 0">
                               <body name="right_sole_link" pos="0 0 -0.0425">
                                 <body name="right_foot_upper_left" pos="0.115 0.045 0"/>
@@ -687,6 +702,11 @@
                               </body>
                             </body>
                             <body name="leg_right_foot_link" pos="0 0 -0.034" quat="0.9848078 0 -0.1736482 0">
+                              <body name="leg_right_foot_collision_avoidance_capsule_link" pos="0.000882178 -4.423e-06 0.000204824" quat="0.999996508 -2.681e-06 -0.002642157 -4.4742e-05">
+                                <geom name="right_foot_avoidance_collision_0" class="foot_capsule" size="0.03" fromto="-0.088 -0.055 0.02 0.112 -0.055 0.02"/>
+                                <geom name="right_foot_avoidance_collision_1" class="foot_capsule" size="0.03" fromto="-0.088 0.055 0.02 0.112 0.055 0.02"/>
+                              </body>
+                              <site name="right_foot_aligned" pos="0.010876428968062036 -5.535160060367027e-06 -0.00981991811844823" quat="0.9999990009475651 -2.7360389329964956e-06 -0.0014128322181098175 -4.4738230148814954e-05" size="0.008" rgba="0 1 1 1"/>
                               <geom name="right_foot0_collision" class="foot_capsule" fromto="-0.0830 -0.035 0 0.110 -0.0330 0"/>
                               <geom name="right_foot2_collision" class="foot_capsule" fromto="-0.0975 -0.021 0 0.120 -0.0215 0"/>
                               <geom name="right_foot4_collision" class="foot_capsule" fromto="-0.0985 -0.007 0 0.122 -0.0065 0"/>
@@ -701,9 +721,9 @@
                             <geom material="mtl_leg_7_link" mesh="leg_7_link" class="visual" pos="" quat=""/>
                             <site name="leg_right_5_link" pos="0 0 0" quat="1.0 0 0 0"/>
                             <site name="leg_right_5_aligned_link" pos="0 0 0" quat="0.9848077530122079 0 -0.17364817766693036 0"/>
-                            <site name="right_ankle_tibia_bar_l_connect_b" pos="-0.05999128289808573 0.0339 -1.9396954590078508e-05"
+                            <site name="right_ankle_tibia_bar_l_connect_b" pos="-0.06 0.035 -1.9396954590078508e-05"
                               quat="0.12278780396897834 -0.12278780396896732 0.6963642403200229 0.696364240320015"/>
-                            <site name="right_ankle_tibia_bar_r_connect_b" pos="-0.05999128289808573 -0.0339 -1.9396954590078508e-05"
+                            <site name="right_ankle_tibia_bar_r_connect_b" pos="-0.06 -0.035 -1.9396954590078508e-05"
                               quat="0.12278780396897834 -0.12278780396896732 0.6963642403200229 0.696364240320015"/>
                             <site name="right_sole_link" pos="0.01453585609134092 0 -0.03993693638340111" quat="0.9848077530122079 0 -0.17364817766693036 0"/>
                             <site name="right_foot_upper_left" pos="0.12260050748172038 0.045 -0.0006046199009492118" quat="0.9848077530122079 0 -0.17364817766693036 0"/>
@@ -749,6 +769,20 @@
       <site name="pelvis_base_link" pos="-0.0918000000000001 0 -0.0455" quat="1.0 0 0 0"/>
     </body>
   </worldbody>
+
+  <contact>
+    <!-- from the simple model (experiments/09_collision_capsules) -->
+    <exclude body1="leg_left_1_link" body2="leg_left_femur_link"/>
+    <exclude body1="leg_left_ankle_link" body2="leg_left_knee_link"/>
+    <exclude body1="leg_left_foot_collision_avoidance_capsule_link" body2="terrain"/>
+    <exclude body1="leg_right_1_link" body2="leg_right_femur_link"/>
+    <exclude body1="leg_right_ankle_link" body2="leg_right_knee_link"/>
+    <exclude body1="leg_right_foot_collision_avoidance_capsule_link" body2="terrain"/>
+    <exclude body1="leg_right_ankle_link" body2="leg_right_foot_collision_avoidance_capsule_link"/>
+    <exclude body1="leg_right_knee_link" body2="leg_right_foot_collision_avoidance_capsule_link"/>
+    <exclude body1="leg_left_ankle_link" body2="leg_left_foot_collision_avoidance_capsule_link"/>
+    <exclude body1="leg_left_knee_link" body2="leg_left_foot_collision_avoidance_capsule_link"/>
+  </contact>
   <default>
     <joint armature="0.0" damping="0.0015" frictionloss="0.0" limited="true"/>
     <site group="5" rgba="1 0 0 1" size="0.01"/>
@@ -764,7 +798,7 @@
     <tendon tendon1="left_femur_rod" class="tendon_eq"/>
     <tendon tendon1="left_ankle_tibia_bar_l" class="tendon_eq"/>
     <tendon tendon1="left_ankle_tibia_bar_r" class="tendon_eq"/>
-    <joint name="left_butterfly_decoupler_coupling" joint1="left_butterfly_decoupler_joint" joint2="leg_left_femur_joint" polycoef="0 -1.0 0 0 0" solimp="0.99 0.99 0.001" solref="0.002 1"/>
+    <joint name="left_butterfly_decoupler_coupling" joint1="left_butterfly_decoupler_joint" joint2="leg_left_femur_joint" polycoef="1.2061010856394097 -1 0 0 0" solimp="0.99 0.99 0.001" solref="0.002 1"/>
     <connect name="leg_left_length_connect" site1="leg_left_length_connect_a" site2="leg_left_length_connect_b" solimp="0.99 0.99 0.001" solref="0.002 1"/>
 
     <tendon tendon1="right_hip_xy_link" class="tendon_eq"/>
@@ -772,21 +806,21 @@
     <tendon tendon1="right_femur_rod" class="tendon_eq"/>
     <tendon tendon1="right_ankle_tibia_bar_l" class="tendon_eq"/>
     <tendon tendon1="right_ankle_tibia_bar_r" class="tendon_eq"/>
-    <joint name="right_butterfly_decoupler_coupling" joint1="right_butterfly_decoupler_joint" joint2="leg_right_femur_joint" polycoef="0 -1.0 0 0 0" solimp="0.99 0.99 0.001" solref="0.002 1"/>
+    <joint name="right_butterfly_decoupler_coupling" joint1="right_butterfly_decoupler_joint" joint2="leg_right_femur_joint" polycoef="1.2061010856394154 -1 0 0 0" solimp="0.99 0.99 0.001" solref="0.002 1"/>
     <connect name="leg_right_length_connect" site1="leg_right_length_connect_a" site2="leg_right_length_connect_b" solimp="0.99 0.99 0.001" solref="0.002 1"/>
   </equality>
 
   <tendon>
-    <spatial name="leg_right_1_actuator" range="0.06622257764 0.102222577639" class="tendon_actuator">
+    <spatial name="leg_right_1_actuator" range="0.06513257764183446 0.10164257764183446" class="tendon_actuator">
       <site site="right_hip_z_slider_connect_a"/>
       <site site="right_hip_z_slider_connect_b"/>
     </spatial>
-    <!-- Actuator 2/3 and 4/5 names follow the full-full model (pal_kangaroo_full_full/xmls/kangaroo_full.xml). -->
-    <spatial name="leg_right_3_actuator" range="0.04617439711976012 0.13655259455142932" class="tendon_actuator">
+    <!-- The right hip actuator assignments are intentionally flipped relative to the LUT geometry. -->
+    <spatial name="leg_right_2_actuator" range="0.0534432715608782 0.1334432715608782" class="tendon_actuator">
       <site site="right_hip_xy_r_slider_connect_a"/>
       <site site="right_hip_xy_r_slider_connect_b"/>
     </spatial>
-    <spatial name="leg_right_2_actuator" range="0.047463521321891196 0.13677358662132647" class="tendon_actuator">
+    <spatial name="leg_right_3_actuator" range="0.05344327156087877 0.13344327156087876" class="tendon_actuator">
       <site site="right_hip_xy_l_slider_connect_a"/>
       <site site="right_hip_xy_l_slider_connect_b"/>
     </spatial>
@@ -810,24 +844,24 @@
       <site site="right_ankle_tibia_bar_r_connect_a"/>
       <site site="right_ankle_tibia_bar_r_connect_b"/>
     </spatial>
-    <spatial name="leg_right_5_actuator" range="0.056992340120995015 0.10337372926638856" class="tendon_actuator">
+    <spatial name="leg_right_5_actuator" range="0.05647843550390513 0.10345575737149806" class="tendon_actuator">
       <site site="right_ankle_virtual_motor_connect_a"/>
       <site site="right_ankle_virtual_motor_l_connect_b"/>
     </spatial>
-    <spatial name="leg_right_4_actuator" range="0.05684511201903168 0.10340553723974012" class="tendon_actuator">
+    <spatial name="leg_right_4_actuator" range="0.05648754488983636 0.10346486675742929" class="tendon_actuator">
       <site site="right_ankle_virtual_motor_connect_a"/>
       <site site="right_ankle_virtual_motor_r_connect_b"/>
     </spatial>
 
-    <spatial name="leg_left_1_actuator" range="0.06622257764 0.102222577639" class="tendon_actuator">
+    <spatial name="leg_left_1_actuator" range="0.06513257764183447 0.10164257764183447" class="tendon_actuator">
       <site site="left_hip_z_slider_connect_a"/>
       <site site="left_hip_z_slider_connect_b"/>
     </spatial>
-    <spatial name="leg_left_3_actuator" range="0.047463521321891196 0.13677358662132647" class="tendon_actuator">
+    <spatial name="leg_left_2_actuator" range="0.053443271560878754 0.13344327156087876" class="tendon_actuator">
       <site site="left_hip_xy_r_slider_connect_a"/>
       <site site="left_hip_xy_r_slider_connect_b"/>
     </spatial>
-    <spatial name="leg_left_2_actuator" range="0.04617439711976012 0.13655259455142932" class="tendon_actuator">
+    <spatial name="leg_left_3_actuator" range="0.0534432715608782 0.1334432715608782" class="tendon_actuator">
       <site site="left_hip_xy_l_slider_connect_a"/>
       <site site="left_hip_xy_l_slider_connect_b"/>
     </spatial>
@@ -851,11 +885,11 @@
       <site site="left_ankle_tibia_bar_r_connect_a"/>
       <site site="left_ankle_tibia_bar_r_connect_b"/>
     </spatial>
-    <spatial name="leg_left_5_actuator" range="0.05684511201903168 0.10340553723974012" class="tendon_actuator">
+    <spatial name="leg_left_5_actuator" range="0.056478435503914695 0.10345575737150763" class="tendon_actuator">
       <site site="left_ankle_virtual_motor_connect_a"/>
       <site site="left_ankle_virtual_motor_l_connect_b"/>
     </spatial>
-    <spatial name="leg_left_4_actuator" range="0.056992340120995015 0.10337372926638856" class="tendon_actuator">
+    <spatial name="leg_left_4_actuator" range="0.05648754488984907 0.103464866757442" class="tendon_actuator">
       <site site="left_ankle_virtual_motor_connect_a"/>
       <site site="left_ankle_virtual_motor_r_connect_b"/>
     </spatial>

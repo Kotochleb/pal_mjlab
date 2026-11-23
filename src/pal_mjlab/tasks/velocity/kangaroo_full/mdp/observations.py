@@ -143,25 +143,21 @@ class joint_state_with_mapped_leg_length:
 
 class ankle_femur_normalized:
   """Another joint-position observation term, with each ankle joint 4 column
-  shifted by its leg's femur joint -- the observation-side counterpart to
-  ``mdp.rewards.joint_limits_convex_hull_ankle_femur_normalized``.
-
-  ``leg_.*_4_joint`` (ankle pitch) is measured off the shank, but on the full
-  and full-full models the shank itself rotates on ``leg_.*_femur_joint``
-  through the four-bar (or connect-loop) femur closure, so the ankle bar
-  mechanism's pitch relative to the shank -- the quantity a policy trained
-  against the simple model expects -- is ``leg_.*_4_joint - leg_.*_femur_joint``,
-  not ``leg_.*_4_joint`` alone.
+  converted to the simple model's leg_*_4_joint. The full models'
+  leg_*_4_joint is the foot angle relative to the tibia, the simple model's
+  relative to the femur: j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee
+  (as in ``ankle_collision_limits`` and the tracking command). Relative to the
+  default pose, as every slot of the vector is, the constant cancels and the
+  inner term's ``q4 - q4_default`` (encoder bias included) gets
+  ``(femur - femur_default) - (knee - knee_default)`` added.
 
   ``inner`` is the ``ObservationTermCfg`` this variant would otherwise use for
   the term -- stock ``joint_pos_rel`` when the model still has every
   simple-model joint, ``joint_state_with_mapped_leg_length`` when the leg
   length slot is reconstructed from the knee -- called unchanged first, so
-  the vector's order and every value but the ones ``ankle_femur_pairs`` names
-  are exactly what that term would already produce. The femur term is taken
-  relative to its own default, the same convention every other slot in the
-  vector already follows, so this column is still zero at the default pose
-  rather than picking up a constant offset equal to the default femur angle.
+  the vector's order and every value but the ones ``ankle_pitch_joints``
+  (ankle, femur, knee per leg) names are exactly what that term would already
+  produce.
   """
 
   def __init__(self, cfg: ObservationTermCfg, env: ManagerBasedRlEnv):
@@ -177,17 +173,18 @@ class ankle_femur_normalized:
     asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
     asset = env.scene[asset_cfg.name]
     joint_order: Sequence[str] = cfg.params["joint_order"]
-    ankle_femur_pairs: Sequence[tuple[str, str]] = cfg.params["ankle_femur_pairs"]
+    ankle_pitch_joints: Sequence[tuple[str, str, str]] = cfg.params[
+      "ankle_pitch_joints"
+    ]
 
-    self.ankle_cols = torch.as_tensor(
-      [joint_order.index(ankle) for ankle, _ in ankle_femur_pairs],
-      device=env.device,
-      dtype=torch.long,
-    )
-    self.femur_ids = torch.as_tensor(
-      [asset.joint_names.index(femur) for _, femur in ankle_femur_pairs],
-      device=env.device,
-      dtype=torch.long,
+    ankles, femurs, knees = zip(*ankle_pitch_joints, strict=True)
+    self.ankle_cols, self.femur_ids, self.knee_ids = (
+      torch.as_tensor([list(order).index(n) for n in group], device=env.device)
+      for order, group in (
+        (joint_order, ankles),
+        (asset.joint_names, femurs),
+        (asset.joint_names, knees),
+      )
     )
 
   def __call__(
@@ -195,17 +192,16 @@ class ankle_femur_normalized:
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg,
     joint_order: Sequence[str],
-    ankle_femur_pairs: Sequence[tuple[str, str]],
+    ankle_pitch_joints: Sequence[tuple[str, str, str]],
     inner: ObservationTermCfg,
   ) -> torch.Tensor:
-    del joint_order, ankle_femur_pairs, inner  # Resolved once, in __init__.
+    del joint_order, ankle_pitch_joints, inner  # Resolved once, in __init__.
     out = self._inner_func(env, **self._inner_params).clone()
 
     asset = env.scene[asset_cfg.name]
     default_joint_pos = asset.data.default_joint_pos
     assert default_joint_pos is not None
-    femur_rel = (
-      asset.data.joint_pos[:, self.femur_ids] - default_joint_pos[:, self.femur_ids]
-    )
-    out[:, self.ankle_cols] -= femur_rel
+    rel = asset.data.joint_pos - default_joint_pos
+    # j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee, relative to default.
+    out[:, self.ankle_cols] += rel[:, self.femur_ids] - rel[:, self.knee_ids]
     return out

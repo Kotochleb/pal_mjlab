@@ -1,7 +1,7 @@
 import math
 import re
 from dataclasses import replace
-from typing import Mapping
+from typing import Literal, Mapping
 
 import torch
 from mjlab.envs import ManagerBasedRlEnvCfg
@@ -9,6 +9,7 @@ from mjlab.envs.mdp.actions import JointPositionActionCfg, TendonLengthActionCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.managers.observation_manager import ObservationTermCfg
+from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 from mjlab.terrains.config import (
@@ -18,9 +19,10 @@ from mjlab.terrains.config import (
   pyramid_stairs_inv,
 )
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
+from mjlab.utils.string import resolve_expr
 
 from pal_mjlab.robots import (
-  FEMUR_JOINT_REF,
+  HIP_XY_TENDON_NAMES,
   KANGAROO_TENDON_LENGTHS,
   LOWER_BODY_JOINT_ORDER,
   REGEX_SIMPLE_MODEL_ACTUATED_JOINTS_ONLY,
@@ -39,6 +41,7 @@ from pal_mjlab.robots.pal_kangaroo_full.actuator_space import (
   LOWER_BODY_ACTUATOR_ORDER,
 )
 from pal_mjlab.robots.pal_kangaroo_full.kangaroo_full_constants import (
+  ANKLE_TENDON_NAMES,
   INIT_STATE,
   load_transmission_maps,
 )
@@ -63,15 +66,150 @@ from pal_mjlab.tasks.velocity.mdp.lp_acrl import (
   configure_top_speed,
 )
 
+# (ankle pitch, femur, knee) per leg, left then right: joint 4 conversion.
+ANKLE_PITCH_JOINTS: tuple[tuple[str, str, str], ...] = tuple(
+  (f"leg_{side}_4_joint", f"leg_{side}_femur_joint", f"leg_{side}_knee_joint")
+  for side in ("left", "right")
+)
+ANKLE_ROLL_JOINTS: tuple[str, ...] = ("leg_left_5_joint", "leg_right_5_joint")
+
 LEG_LENGTH_FROM_KNEE_JOINTS: tuple[tuple[str, str], ...] = (
   ("leg_left_length_joint", "leg_left_knee_joint"),
   ("leg_right_length_joint", "leg_right_knee_joint"),
 )
 
-ANKLE_FEMUR_JOINT_PAIRS: tuple[tuple[str, str], ...] = (
-  ("leg_left_4_joint", "leg_left_femur_joint"),
-  ("leg_right_4_joint", "leg_right_femur_joint"),
+
+# The simple model's hip / ankle envelope rewards. The full models replace them
+# (configure_full_model_limits) with limits in their own space that charge the
+# same as the envelope for every limit the envelope has a row for.
+SIMPLE_MODEL_ENVELOPE_REWARDS = ("joint_envelope_hip", "joint_envelope_ankle")
+ENVELOPE_JOINT_LIMIT_REWARD = "hip_ankle_joint_limits"
+ANKLE_PITCH_UPPER_LIMIT_REWARD = "ankle_pitch_upper_limit"
+TENDON_LIMIT_REWARD = "tendon_pos_limits"
+ACTUATOR_JOINT_LIMIT_REWARD = "dof_pos_limits_actuators"
+ANKLE_COLLISION_REWARD = "ankle_collisions"
+# Rewards scored like the envelopes (weight included); the joint-4 upper bound
+# has no envelope row and stays a standard joint limit.
+ENVELOPE_EQUIVALENT_REWARDS = (
+  ENVELOPE_JOINT_LIMIT_REWARD,
+  TENDON_LIMIT_REWARD,
+  ACTUATOR_JOINT_LIMIT_REWARD,
+  ANKLE_COLLISION_REWARD,
 )
+_HIP_ANKLE_JOINTS = r"leg_.*_[2-5]_joint"
+# The envelopes bound joints 2, 3 and 5 on both sides but joint 4 only from
+# below (j4n_min; the full models' joint 4 is j4n).
+_ENVELOPE_JOINT_SIDES = {r"leg_.*_[235]_joint": "both", r"leg_.*_4_joint": "lower"}
+_HIP_STROKES = r"leg_.*_[23]_actuator"
+_ANKLE_STROKES = r"leg_.*_[45]_actuator"
+
+
+def configure_full_model_limits(
+  cfg: ManagerBasedRlEnvCfg,
+  *,
+  has_leg_length_joint: bool,
+  strokes: Literal["tendons", "actuator_joints"] | None,
+) -> None:
+  """Replaces the simple model's hip / ankle envelopes with limits in the full
+  model's own space, charging what the envelope charges for every limit it has
+  a row for: weight, margins and fitted constants are read off the envelope
+  terms themselves.
+
+  - joints 2, 3, 5 (both sides) and 4 (lower, j4n_min): hard range moved in by
+    the envelope's joint shrink, at the envelope weight;
+  - joint 4's upper bound (no envelope row): soft limit at the joint-limit weight;
+  - hip XY / ankle strokes on the actuator tendons (``strokes="tendons"``) or
+    actuator joints (``"actuator_joints"``): range moved in by the envelope's
+    actuator shrink, overshoot in joint-space rad (the envelope's row norm);
+  - foot-tibia / crank-bar collisions: ``ankle_collision_limits``.
+
+  Joints 2-5 leave ``dof_pos_limits``, which keeps every other joint.
+  """
+  hip = cfg.rewards.pop("joint_envelope_hip")
+  ankle = cfg.rewards.pop("joint_envelope_ankle")
+  weight = hip.weight
+  hip_shrink, ankle_shrink = hip.params["shrink"], ankle.params["shrink"]
+  assert ankle.weight == weight and ankle_shrink["joint"] == hip_shrink["joint"]
+
+  joint_limits = cfg.rewards["dof_pos_limits"]
+  names = joint_limits.params["asset_cfg"].joint_names
+  names = (names,) if isinstance(names, str) else tuple(names)
+  joint_limits.params["asset_cfg"] = SceneEntityCfg(
+    "robot",
+    joint_names=tuple(
+      f"^(?!{_HIP_ANKLE_JOINTS}$)" + n.removeprefix("^") for n in names
+    ),
+  )
+  cfg.rewards[ENVELOPE_JOINT_LIMIT_REWARD] = RewardTermCfg(
+    func=mdp.sided_joint_pos_limits,
+    weight=weight,
+    params={
+      "asset_cfg": SceneEntityCfg("robot", joint_names=(_HIP_ANKLE_JOINTS,)),
+      "sides": _ENVELOPE_JOINT_SIDES,
+      "margin": hip_shrink["joint"],
+    },
+  )
+  cfg.rewards[ANKLE_PITCH_UPPER_LIMIT_REWARD] = RewardTermCfg(
+    func=mdp.sided_joint_pos_limits,
+    weight=joint_limits.weight,
+    params={
+      "asset_cfg": SceneEntityCfg("robot", joint_names=(r"leg_.*_4_joint",)),
+      "sides": {r"leg_.*_4_joint": "upper"},
+      "margin": None,
+    },
+  )
+
+  hip_act = hip.params["limits"]["actuator"]
+  ankle_act = ankle.params["limits"]["actuator"]
+  stroke_params = {
+    # |d stroke / d (j2, j3)| and |d stroke / d (j4, j5)| [m/rad].
+    "stroke_per_rad": {
+      _HIP_STROKES: math.hypot(hip_act["dadj2"], hip_act["dadj3"]),
+      _ANKLE_STROKES: math.hypot(ankle_act["dadj4"], ankle_act["dadj5"]),
+    },
+    "stroke_margin": {
+      _HIP_STROKES: hip_shrink["actuator"],
+      _ANKLE_STROKES: ankle_shrink["actuator"],
+    },
+  }
+  if strokes == "tendons":
+    cfg.rewards[TENDON_LIMIT_REWARD] = RewardTermCfg(
+      func=mdp.tendon_pos_limits,
+      weight=weight,
+      params={
+        "asset_cfg": SceneEntityCfg(
+          "robot", tendon_names=HIP_XY_TENDON_NAMES + ANKLE_TENDON_NAMES
+        ),
+        **stroke_params,
+      },
+    )
+  elif strokes == "actuator_joints":
+    cfg.rewards[ACTUATOR_JOINT_LIMIT_REWARD] = RewardTermCfg(
+      func=mdp.actuator_joint_pos_limits,
+      weight=weight,
+      params={
+        "asset_cfg": SceneEntityCfg("robot", joint_names=(r"leg_.*_[2-5]_actuator",)),
+        **stroke_params,
+      },
+    )
+
+  leg_length = (
+    {"leg_length_joints": tuple(length for length, _ in LEG_LENGTH_FROM_KNEE_JOINTS)}
+    if has_leg_length_joint
+    else {"mapped_joints": LEG_LENGTH_FROM_KNEE_JOINTS}
+  )
+  cfg.rewards[ANKLE_COLLISION_REWARD] = RewardTermCfg(
+    func=mdp.ankle_collision_limits,
+    weight=ankle.weight,
+    params={
+      "asset_cfg": SceneEntityCfg("robot"),
+      "limits": ankle.params["limits"],
+      "ankle_pitch_joints": ANKLE_PITCH_JOINTS,
+      "ankle_roll_joints": ANKLE_ROLL_JOINTS,
+      "shrink": {"foot_tibia": ankle_shrink["joint"], "crank": ankle_shrink["crank"]},
+      **leg_length,
+    },
+  )
 
 
 def pal_kangaroo_full_baseline_env_cfg(
@@ -162,13 +300,13 @@ def pal_kangaroo_full_baseline_env_cfg(
         term_cfg.func = mdp.joint_state_with_mapped_leg_length
         term_cfg.params = params
 
-      if ankle_normalized and mode == "pos" and mjcf != "tendons_over_constrained":
+      if ankle_normalized and mode == "pos":
         inner_cfg = ObservationTermCfg(func=term_cfg.func, params=term_cfg.params)
         term_cfg.func = mdp.ankle_femur_normalized
         term_cfg.params = {
           "asset_cfg": SceneEntityCfg("robot"),
           "joint_order": joint_order,
-          "ankle_femur_pairs": ANKLE_FEMUR_JOINT_PAIRS,
+          "ankle_pitch_joints": ANKLE_PITCH_JOINTS,
           "inner": inner_cfg,
         }
 
@@ -193,14 +331,13 @@ def pal_kangaroo_full_baseline_env_cfg(
     REGEX_SIMPLE_MODEL_ACTUATED_JOINTS_ONLY: 0.05
   }
 
-  if mjcf != "tendons_over_constrained":
-    ankle_hull = cfg.rewards["convex_hull_joint_limits_ankle"]
-    ankle_hull.func = mdp.joint_limits_convex_hull_ankle_femur_normalized
-    ankle_hull.params["femur_joint_names"] = [
-      "leg_left_femur_joint",
-      "leg_right_femur_joint",
-    ]
-    ankle_hull.params["femur_offset"] = FEMUR_JOINT_REF
+  # Hip / ankle limits in the tendon model's own space, charged like the
+  # envelopes; "joint" deletes the actuator tendons, so it has no stroke limits.
+  configure_full_model_limits(
+    cfg,
+    has_leg_length_joint=model["has_leg_length_joint"],
+    strokes=None if transmission == "joint" else "tendons",
+  )
 
   entity_cfg = SceneEntityCfg("robot")
 
@@ -620,13 +757,16 @@ def pal_kangaroo_full_flat_actuator_space_env_cfg(
   # This model's INIT_STATE leaves the leg-length screw at zero, the fully
   # extended leg, and its stance is stated as a leg length instead.
   leg_length = load_transmission_maps().leg_length
+  sides = ("left", "right")
+  # INIT_STATE keys may be regexes (e.g. "leg_.*_length_joint").
+  stance_lengths = resolve_expr(
+    INIT_STATE.joint_pos, tuple(f"leg_{side}_length_joint" for side in sides)
+  )
   stance_screws = {
     f"leg_{side}_length_actuator": float(
-      leg_length.slider_of_distance(
-        torch.tensor(INIT_STATE.joint_pos[f"leg_{side}_length_joint"])
-      )
+      leg_length.slider_of_distance(torch.tensor(length))
     )
-    for side in ("left", "right")
+    for side, length in zip(sides, stance_lengths, strict=True)
   }
   return configure_actuator_space(
     cfg,

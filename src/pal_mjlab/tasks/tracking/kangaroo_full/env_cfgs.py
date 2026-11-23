@@ -1,6 +1,7 @@
 """PAL Robotics Kangaroo Full flat terrain tracking configuration."""
 
 from copy import deepcopy
+from dataclasses import replace
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
@@ -27,6 +28,8 @@ from pal_mjlab.tasks.tracking.kangaroo_lower_body.env_cfgs import (
 from pal_mjlab.tasks.velocity import mdp
 from pal_mjlab.tasks.velocity.kangaroo_full import mdp as full_mdp
 from pal_mjlab.tasks.velocity.kangaroo_full.env_cfgs import (
+  ANKLE_PITCH_UPPER_LIMIT_REWARD,
+  ENVELOPE_EQUIVALENT_REWARDS,
   pal_kangaroo_full_flat_env_cfg,
 )
 
@@ -116,9 +119,9 @@ def configure_full_model_tracking(
   # The velocity task's replacement for the simple joint_pos observation; the
   # motion command observes the reference joints the same way.
   joint_pos_obs = cfg.observations["actor"].terms["joint_pos"]
-  ankle_femur_pairs: tuple[tuple[str, str], ...] = ()
+  ankle_pitch_joints: tuple[tuple[str, str, str], ...] = ()
   if joint_pos_obs.func is full_mdp.ankle_femur_normalized:
-    ankle_femur_pairs = tuple(joint_pos_obs.params["ankle_femur_pairs"])
+    ankle_pitch_joints = tuple(joint_pos_obs.params["ankle_pitch_joints"])
     joint_pos_obs = joint_pos_obs.params["inner"]
   mapped_joints = tuple(joint_pos_obs.params.get("mapped_joints", ()))
 
@@ -132,7 +135,7 @@ def configure_full_model_tracking(
     ),
     solved_joint_names=_SOLVED_JOINTS[femur_closure],
     mapped_joints=mapped_joints,
-    ankle_femur_pairs=ankle_femur_pairs,
+    ankle_pitch_joints=ankle_pitch_joints,
     tendon_lengths=(
       cfg.events["tendon_lengths"].params["lengths"]
       if "tendon_lengths" in cfg.events
@@ -184,14 +187,20 @@ def configure_full_model_tracking(
   cfg.rewards["joint_limit"].params["asset_cfg"] = deepcopy(
     velocity_rewards["dof_pos_limits"].params["asset_cfg"]
   )
-  # leg_*_4_joint is measured off the shank here; the velocity task's ankle
-  # hull carries the femur normalization that maps it back (if the MJCF needs it).
-  ankle_hull = cfg.rewards["convex_hull_joint_limits_ankle"]
-  velocity_ankle_hull = velocity_rewards["convex_hull_joint_limits_ankle"]
-  ankle_hull.func = velocity_ankle_hull.func
-  for param in ("femur_joint_names", "femur_offset"):
-    if param in velocity_ankle_hull.params:
-      ankle_hull.params[param] = velocity_ankle_hull.params[param]
+  # The simple model's hip / ankle envelopes become the velocity task's limits
+  # in the full model's own space, charged at this task's envelope weight; the
+  # joint-4 upper bound (no envelope row) at its joint-limit weight.
+  envelope_weight = cfg.rewards.pop("joint_envelope_hip").weight
+  assert cfg.rewards.pop("joint_envelope_ankle").weight == envelope_weight
+  for name in ENVELOPE_EQUIVALENT_REWARDS:
+    if name in velocity_rewards:
+      cfg.rewards[name] = replace(
+        deepcopy(velocity_rewards[name]), weight=envelope_weight
+      )
+  cfg.rewards[ANKLE_PITCH_UPPER_LIMIT_REWARD] = replace(
+    deepcopy(velocity_rewards[ANKLE_PITCH_UPPER_LIMIT_REWARD]),
+    weight=cfg.rewards["joint_limit"].weight,
+  )
 
   ## Terminations
   illegal_contacts = cfg.terminations["illegal_contacts"]
