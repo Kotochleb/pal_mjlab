@@ -142,14 +142,18 @@ class joint_state_with_mapped_leg_length:
 
 
 class ankle_femur_normalized:
-  """Another joint-position observation term, with each ankle joint 4 column
-  converted to the simple model's leg_*_4_joint. The full models'
+  """Another joint-position or joint-velocity observation term (``mode``
+  "pos" / "vel"), with each ankle joint 4 column converted to the simple
+  model's leg_*_4_joint. The full models'
   leg_*_4_joint is the foot angle relative to the tibia, the simple model's
   relative to the femur: j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee
   (as in ``ankle_collision_limits`` and the tracking command). Relative to the
   default pose, as every slot of the vector is, the constant cancels and the
   inner term's ``q4 - q4_default`` (encoder bias included) gets
-  ``(femur - femur_default) - (knee - knee_default)`` added.
+  ``(femur - femur_default) - (knee - knee_default)`` added. In "vel" mode
+  the time derivative is added instead, ``femur_dot - knee_dot``, so the
+  observed ankle velocity is that of the same femur-relative angle (the PAL
+  statistics report both this way).
 
   ``inner`` is the ``ObservationTermCfg`` this variant would otherwise use for
   the term -- stock ``joint_pos_rel`` when the model still has every
@@ -194,14 +198,23 @@ class ankle_femur_normalized:
     joint_order: Sequence[str],
     ankle_pitch_joints: Sequence[tuple[str, str, str]],
     inner: ObservationTermCfg,
+    mode: str = "pos",
   ) -> torch.Tensor:
     del joint_order, ankle_pitch_joints, inner  # Resolved once, in __init__.
     out = self._inner_func(env, **self._inner_params).clone()
 
     asset = env.scene[asset_cfg.name]
-    default_joint_pos = asset.data.default_joint_pos
-    assert default_joint_pos is not None
-    rel = asset.data.joint_pos - default_joint_pos
-    # j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee, relative to default.
+    if mode == "pos":
+      default = asset.data.default_joint_pos
+      assert default is not None
+      rel = asset.data.joint_pos - default
+    elif mode == "vel":
+      default = asset.data.default_joint_vel
+      assert default is not None
+      rel = asset.data.joint_vel - default
+    else:
+      raise ValueError(f"mode must be 'pos' or 'vel', got {mode!r}")
+    # j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee, relative to default
+    # (pos) or differentiated (vel).
     out[:, self.ankle_cols] += rel[:, self.femur_ids] - rel[:, self.knee_ids]
     return out

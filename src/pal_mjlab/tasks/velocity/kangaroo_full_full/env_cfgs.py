@@ -121,6 +121,8 @@ def pal_kangaroo_full_full_baseline_env_cfg(
   for group in ("actor", "critic"):
     for term, mode in (("joint_pos", "pos"), ("joint_vel", "vel")):
       term_cfg = cfg.observations[group].terms[term]
+      if term_cfg.func is mdp.ankle_femur_normalized:
+        continue  # Term object shared by actor and critic, already converted.
       params = {
         "asset_cfg": SceneEntityCfg("robot"),
         "joint_order": joint_order,
@@ -132,7 +134,7 @@ def pal_kangaroo_full_full_baseline_env_cfg(
       term_cfg.func = mdp.joint_state_with_mapped_leg_length
       term_cfg.params = params
 
-      if ankle_normalized and mode == "pos":
+      if ankle_normalized:
         inner_cfg = ObservationTermCfg(func=term_cfg.func, params=term_cfg.params)
         term_cfg.func = mdp.ankle_femur_normalized
         term_cfg.params = {
@@ -140,6 +142,7 @@ def pal_kangaroo_full_full_baseline_env_cfg(
           "joint_order": joint_order,
           "ankle_pitch_joints": ANKLE_PITCH_JOINTS,
           "inner": inner_cfg,
+          "mode": mode,
         }
 
   if model["lower_body"]:

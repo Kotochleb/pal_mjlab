@@ -227,7 +227,8 @@ class FullModelMotionCommand(MotionCommand):
     joints in source order, relative to the default pose like
     ``joint_state_with_mapped_leg_length`` (``mapped_joints`` rebuilt from
     their knee through the leg-length map) and, for ``ankle_pitch_joints``,
-    with the ankle pitch converted like ``ankle_femur_normalized``.
+    with the ankle pitch position and velocity converted like
+    ``ankle_femur_normalized``.
     It so has the simple tracking command's layout.
   - Reset clipping and ``joint_position_range`` noise apply only to joints
     outside the closed loops; loop joints are written as converted, so a reset
@@ -291,9 +292,9 @@ class FullModelMotionCommand(MotionCommand):
     for ankle, femur, knee in self.cfg.ankle_pitch_joints:
       f, k = joint_names.index(femur), joint_names.index(knee)
       # j4 = q4 + KANGAROO_TIBIA_PITCH_OFFSET + femur - knee, relative to default.
-      pos[:, self.cfg.source_joint_names.index(ankle)] += (q[:, f] - default[f]) - (
-        q[:, k] - default[k]
-      )
+      column = self.cfg.source_joint_names.index(ankle)
+      pos[:, column] += (q[:, f] - default[f]) - (q[:, k] - default[k])
+      vel[:, column] += qd[:, f] - qd[:, k]
     return pos, vel
 
   @property
