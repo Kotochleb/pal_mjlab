@@ -816,11 +816,11 @@
       <site site="right_hip_z_slider_connect_b"/>
     </spatial>
     <!-- The right hip actuator assignments are intentionally flipped relative to the LUT geometry. -->
-    <spatial name="leg_right_2_actuator" range="0.0534432715608782 0.1334432715608782" class="tendon_actuator">
+    <spatial name="leg_right_3_actuator" range="0.0534432715608782 0.1334432715608782" class="tendon_actuator">
       <site site="right_hip_xy_r_slider_connect_a"/>
       <site site="right_hip_xy_r_slider_connect_b"/>
     </spatial>
-    <spatial name="leg_right_3_actuator" range="0.05344327156087877 0.13344327156087876" class="tendon_actuator">
+    <spatial name="leg_right_2_actuator" range="0.05344327156087877 0.13344327156087876" class="tendon_actuator">
       <site site="right_hip_xy_l_slider_connect_a"/>
       <site site="right_hip_xy_l_slider_connect_b"/>
     </spatial>
@@ -857,11 +857,11 @@
       <site site="left_hip_z_slider_connect_a"/>
       <site site="left_hip_z_slider_connect_b"/>
     </spatial>
-    <spatial name="leg_left_2_actuator" range="0.053443271560878754 0.13344327156087876" class="tendon_actuator">
+    <spatial name="leg_left_3_actuator" range="0.053443271560878754 0.13344327156087876" class="tendon_actuator">
       <site site="left_hip_xy_r_slider_connect_a"/>
       <site site="left_hip_xy_r_slider_connect_b"/>
     </spatial>
-    <spatial name="leg_left_3_actuator" range="0.0534432715608782 0.1334432715608782" class="tendon_actuator">
+    <spatial name="leg_left_2_actuator" range="0.0534432715608782 0.1334432715608782" class="tendon_actuator">
       <site site="left_hip_xy_l_slider_connect_a"/>
       <site site="left_hip_xy_l_slider_connect_b"/>
     </spatial>
