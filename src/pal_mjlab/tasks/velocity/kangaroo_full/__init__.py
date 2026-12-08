@@ -31,6 +31,10 @@ _ANKLE_OBS_VARIANTS = {"AnkleRaw": False, "AnkleNormalized": True}
 # each joint; its builtin variant keeps its original id without the suffix.
 _ACTUATOR_MODEL_VARIANTS = {"Builtin": "builtin", "DcMotor": "dc_motor"}
 _JOINT_ACTUATOR_MODEL_VARIANTS = {"": "builtin", "DcMotor": "dc_motor"}
+# "High" doubles the ankle screws' friction and widens the friction DR. It
+# acts on the screws, so "Joint" has no such variant.
+_FRICTION_VARIANTS = {"": "nominal", "High": "high"}
+_JOINT_FRICTION_VARIANTS = {"": "nominal"}
 
 # Keep existing ids for the default curriculum; add an independent LP-ACRL axis.
 _CURRICULUM_VARIANTS = {"": "default", "LpAcrl": "lp_acrl"}
@@ -65,47 +69,58 @@ for _terrain, _env_cfg_fn, _curriculum_variants in (
               if _transmission == "joint"
               else _ACTUATOR_MODEL_VARIANTS.items()
             )
+            _friction_items = (
+              _JOINT_FRICTION_VARIANTS.items()
+              if _transmission == "joint"
+              else _FRICTION_VARIANTS.items()
+            )
             for (
               _actuator_model_name,
               _actuator_model,
             ) in _actuator_model_items:
-              _variant = {
-                "transmission": _transmission,
-                "femur_closure": _femur_closure,
-                "mjcf": _mjcf,
-                "lower_body": _lower_body,
-                "ankle_normalized": _ankle_normalized,
-                "actuator_model": _actuator_model,
-              }
               _actuator_model_suffix = (
                 f"-ActuatorModel-{_actuator_model_name}" if _actuator_model_name else ""
               )
-              for _curriculum_name, _curriculum in _curriculum_variants.items():
-                _curriculum_suffix = (
-                  f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
+              for _friction_name, _friction in _friction_items:
+                _variant = {
+                  "transmission": _transmission,
+                  "femur_closure": _femur_closure,
+                  "mjcf": _mjcf,
+                  "lower_body": _lower_body,
+                  "ankle_normalized": _ankle_normalized,
+                  "actuator_model": _actuator_model,
+                  "friction": _friction,
+                }
+                _friction_suffix = (
+                  f"-Friction-{_friction_name}" if _friction_name else ""
                 )
-                register_mjlab_task(
-                  task_id=(
-                    f"Mjlab-Velocity-{_terrain}-Pal-Kangaroo-Full"
-                    f"-Transmission-{_transmission_name}"
-                    f"-Femur-{_femur_closure_name}"
-                    f"-Mjcf-{_mjcf_name}"
-                    f"-Body-{_body_name}"
-                    f"-AnkleObs-{_ankle_obs_name}"
-                    f"{_actuator_model_suffix}"
-                    f"{_curriculum_suffix}"
-                  ),
-                  env_cfg=_env_cfg_fn(curriculum=_curriculum, **_variant),
-                  play_env_cfg=_env_cfg_fn(
-                    play=True, curriculum=_curriculum, **_variant
-                  ),
-                  rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
-                  runner_cls=(
-                    LpAcrlVelocityOnPolicyRunner
-                    if _curriculum == "lp_acrl"
-                    else VelocityOnPolicyRunner
-                  ),
-                )
+                for _curriculum_name, _curriculum in _curriculum_variants.items():
+                  _curriculum_suffix = (
+                    f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
+                  )
+                  register_mjlab_task(
+                    task_id=(
+                      f"Mjlab-Velocity-{_terrain}-Pal-Kangaroo-Full"
+                      f"-Transmission-{_transmission_name}"
+                      f"-Femur-{_femur_closure_name}"
+                      f"-Mjcf-{_mjcf_name}"
+                      f"-Body-{_body_name}"
+                      f"-AnkleObs-{_ankle_obs_name}"
+                      f"{_actuator_model_suffix}"
+                      f"{_friction_suffix}"
+                      f"{_curriculum_suffix}"
+                    ),
+                    env_cfg=_env_cfg_fn(curriculum=_curriculum, **_variant),
+                    play_env_cfg=_env_cfg_fn(
+                      play=True, curriculum=_curriculum, **_variant
+                    ),
+                    rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
+                    runner_cls=(
+                      LpAcrlVelocityOnPolicyRunner
+                      if _curriculum == "lp_acrl"
+                      else VelocityOnPolicyRunner
+                    ),
+                  )
 
 # Flat walking with an actor that observes actuators only. Only the "Actuator"
 # transmission acts in that space too, and the ankle obs axis is a joint-space
@@ -114,36 +129,40 @@ for _femur_closure_name, _femur_closure in _FEMUR_CLOSURE_VARIANTS.items():
   for _mjcf_name, _mjcf in _MJCF_VARIANTS.items():
     for _body_name, _lower_body in _BODY_VARIANTS.items():
       for _actuator_model_name, _actuator_model in _ACTUATOR_MODEL_VARIANTS.items():
-        _variant = {
-          "femur_closure": _femur_closure,
-          "mjcf": _mjcf,
-          "lower_body": _lower_body,
-          "actuator_model": _actuator_model,
-        }
-        for _curriculum_name, _curriculum in _CURRICULUM_VARIANTS.items():
-          _curriculum_suffix = (
-            f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
-          )
-          register_mjlab_task(
-            task_id=(
-              "Mjlab-Velocity-FlatActuatorSpace-Pal-Kangaroo-Full"
-              "-Transmission-Actuator"
-              f"-Femur-{_femur_closure_name}"
-              f"-Mjcf-{_mjcf_name}"
-              f"-Body-{_body_name}"
-              f"-ActuatorModel-{_actuator_model_name}"
-              f"{_curriculum_suffix}"
-            ),
-            env_cfg=pal_kangaroo_full_flat_actuator_space_env_cfg(
-              curriculum=_curriculum, **_variant
-            ),
-            play_env_cfg=pal_kangaroo_full_flat_actuator_space_env_cfg(
-              play=True, curriculum=_curriculum, **_variant
-            ),
-            rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
-            runner_cls=(
-              LpAcrlVelocityOnPolicyRunner
-              if _curriculum == "lp_acrl"
-              else VelocityOnPolicyRunner
-            ),
-          )
+        for _friction_name, _friction in _FRICTION_VARIANTS.items():
+          _variant = {
+            "femur_closure": _femur_closure,
+            "mjcf": _mjcf,
+            "lower_body": _lower_body,
+            "actuator_model": _actuator_model,
+            "friction": _friction,
+          }
+          _friction_suffix = f"-Friction-{_friction_name}" if _friction_name else ""
+          for _curriculum_name, _curriculum in _CURRICULUM_VARIANTS.items():
+            _curriculum_suffix = (
+              f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
+            )
+            register_mjlab_task(
+              task_id=(
+                "Mjlab-Velocity-FlatActuatorSpace-Pal-Kangaroo-Full"
+                "-Transmission-Actuator"
+                f"-Femur-{_femur_closure_name}"
+                f"-Mjcf-{_mjcf_name}"
+                f"-Body-{_body_name}"
+                f"-ActuatorModel-{_actuator_model_name}"
+                f"{_friction_suffix}"
+                f"{_curriculum_suffix}"
+              ),
+              env_cfg=pal_kangaroo_full_flat_actuator_space_env_cfg(
+                curriculum=_curriculum, **_variant
+              ),
+              play_env_cfg=pal_kangaroo_full_flat_actuator_space_env_cfg(
+                play=True, curriculum=_curriculum, **_variant
+              ),
+              rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
+              runner_cls=(
+                LpAcrlVelocityOnPolicyRunner
+                if _curriculum == "lp_acrl"
+                else VelocityOnPolicyRunner
+              ),
+            )

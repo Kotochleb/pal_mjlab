@@ -18,6 +18,7 @@ from pal_mjlab.robots.pal_kangaroo_full_full.kangaroo_full_constants import (
   REGEX_SIMPLE_MODEL_ACTUATED_JOINTS_ONLY,
   REGEX_SIMPLE_MODEL_OBSERVABLE_JOINTS_ONLY,
   ActuatorModel,
+  Friction,
   LowerBody,
   Transmission,
   get_kangaroo_full_full_model,
@@ -56,6 +57,7 @@ def pal_kangaroo_full_full_baseline_env_cfg(
   lower_body: LowerBody = False,
   ankle_normalized: bool = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
 ) -> ManagerBasedRlEnvCfg:
   cfg = pal_kangaroo_baseline_env_cfg(play)
 
@@ -63,6 +65,7 @@ def pal_kangaroo_full_full_baseline_env_cfg(
     transmission=transmission,
     lower_body=lower_body,
     actuator_model=actuator_model,
+    friction=friction,
   )
   cfg.scene.entities = {"robot": model["robot_cfg"]}
 
@@ -116,7 +119,7 @@ def pal_kangaroo_full_full_baseline_env_cfg(
 
   configure_simple_model_encoder_bias(cfg, joint_order, has_leg_length_joint=False)
   configure_leg_joint_friction_dr(cfg, transmission)
-  configure_actuator_friction_dr(cfg, transmission)
+  configure_actuator_friction_dr(cfg, transmission, friction)
 
   for group in ("actor", "critic"):
     for term, mode in (("joint_pos", "pos"), ("joint_vel", "vel")):
@@ -241,6 +244,7 @@ def pal_kangaroo_full_full_rough_env_cfg(
   lower_body: LowerBody = False,
   ankle_normalized: bool = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
   curriculum: Curriculum = "default",
 ) -> ManagerBasedRlEnvCfg:
   cfg = pal_kangaroo_full_full_baseline_env_cfg(
@@ -249,6 +253,7 @@ def pal_kangaroo_full_full_rough_env_cfg(
     lower_body=lower_body,
     ankle_normalized=ankle_normalized,
     actuator_model=actuator_model,
+    friction=friction,
   )
   cfg = configure_kangaroo_rough_env(cfg, play=play)
   return configure_lp_acrl(cfg, curriculum, play=play)
@@ -260,6 +265,7 @@ def pal_kangaroo_full_full_flat_env_cfg(
   lower_body: LowerBody = False,
   ankle_normalized: bool = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
   curriculum: Curriculum = "default",
 ) -> ManagerBasedRlEnvCfg:
   cfg = pal_kangaroo_full_full_baseline_env_cfg(
@@ -268,6 +274,7 @@ def pal_kangaroo_full_full_flat_env_cfg(
     lower_body=lower_body,
     ankle_normalized=ankle_normalized,
     actuator_model=actuator_model,
+    friction=friction,
   )
 
   cfg.sim.njmax = 550
@@ -299,6 +306,7 @@ def pal_kangaroo_full_full_flat_actuator_space_env_cfg(
   play: bool = False,
   lower_body: LowerBody = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
   curriculum: Curriculum = "default",
 ) -> ManagerBasedRlEnvCfg:
   """Flat walking with an actor that observes actuators only (see
@@ -309,10 +317,14 @@ def pal_kangaroo_full_full_flat_actuator_space_env_cfg(
     transmission="actuator",
     lower_body=lower_body,
     actuator_model=actuator_model,
+    friction=friction,
     curriculum=curriculum,
   )
   model = get_kangaroo_full_full_model(
-    transmission="actuator", lower_body=lower_body, actuator_model=actuator_model
+    transmission="actuator",
+    lower_body=lower_body,
+    actuator_model=actuator_model,
+    friction=friction,
   )
   return configure_actuator_space(
     cfg,
@@ -327,6 +339,7 @@ def pal_kangaroo_full_full_flat_high_speed_env_cfg(
   lower_body: LowerBody = False,
   ankle_normalized: bool = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
   curriculum: Curriculum = "default",
 ) -> ManagerBasedRlEnvCfg:
   """Flat task whose default curriculum steps forward vx buckets to 7 m/s."""
@@ -338,6 +351,7 @@ def pal_kangaroo_full_full_flat_high_speed_env_cfg(
     lower_body=lower_body,
     ankle_normalized=ankle_normalized,
     actuator_model=actuator_model,
+    friction=friction,
     curriculum=curriculum,
   )
   return configure_flat_high_speed(cfg, play=play)
@@ -349,6 +363,7 @@ def pal_kangaroo_full_full_top_speed_env_cfg(
   lower_body: LowerBody = False,
   ankle_normalized: bool = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
   curriculum: Curriculum = "lp_acrl",
 ) -> ManagerBasedRlEnvCfg:
   """Flat LP-ACRL task with vx up to 10 m/s and doubled vy/yaw-rate ranges."""
@@ -360,6 +375,7 @@ def pal_kangaroo_full_full_top_speed_env_cfg(
     lower_body=lower_body,
     ankle_normalized=ankle_normalized,
     actuator_model=actuator_model,
+    friction=friction,
     curriculum=curriculum,
   )
   return configure_top_speed(cfg)

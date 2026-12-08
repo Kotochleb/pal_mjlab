@@ -157,6 +157,8 @@ Transmission = Literal["joint", "actuator", "lut"]
 FemurClosure = Literal["linkage", "prismatic"]
 ActuatorModel = Literal["builtin", "dc_motor"]
 LowerBody = Literal[True, False]
+# "high": doubled ankle screw friction and a wider friction DR.
+Friction = Literal["nominal", "high"]
 
 
 def get_kangaroo_full_spec(
@@ -388,6 +390,17 @@ LEG_SCREW_PARAMS: dict[str, dict] = {
   "leg_right_length_actuator": LEG_LENGTH_SCREW_PARAMS,
 }
 
+# friction="high" doubles the ankle screws' frictionloss.
+HIGH_FRICTION_SCREWS = ("leg_right_4_actuator", "leg_right_5_actuator")
+HIGH_FRICTION_SCALE = 2.0
+
+
+def screw_params(map_actuator: str, friction: Friction = "nominal") -> dict:
+  params = dict(LEG_SCREW_PARAMS[map_actuator])
+  if friction == "high" and map_actuator in HIGH_FRICTION_SCREWS:
+    params["frictionloss"] *= HIGH_FRICTION_SCALE
+  return params
+
 
 LEG_JOINT_PARAMS: dict[str, dict] = {
   r"leg_(left|right)_1_joint": LEG_1_JOINT_PARAMS,
@@ -446,6 +459,7 @@ def joint_pd_actuators(
 
 def actuator_pd_actuators(
   actuator_model: ActuatorModel,
+  friction: Friction = "nominal",
 ) -> tuple[BuiltinPositionActuatorCfg | DcMotorActuatorCfg, ...]:
   actuator_cfg = (
     BuiltinPositionActuatorCfg if actuator_model == "builtin" else DcMotorActuatorCfg
@@ -453,35 +467,36 @@ def actuator_pd_actuators(
   calc_params = (
     _calc_builtin_leg_params if actuator_model == "builtin" else _calc_linear_leg_params
   )
+  params = partial(screw_params, friction=friction)
   return (
     actuator_cfg(
       transmission_type=TransmissionType.TENDON,
       target_names_expr=(r"leg_(left|right)_1_actuator$",),
-      **calc_params(**LEG_1_SCREW_PARAMS),
+      **calc_params(**params("leg_right_1_actuator")),
     ),
     actuator_cfg(
       transmission_type=TransmissionType.TENDON,
       target_names_expr=(r"leg_(left|right)_2_actuator$",),
-      **calc_params(**LEG_2_SCREW_PARAMS),
+      **calc_params(**params("leg_right_2_actuator")),
     ),
     actuator_cfg(
       transmission_type=TransmissionType.TENDON,
       target_names_expr=(r"leg_(left|right)_3_actuator$",),
-      **calc_params(**LEG_3_SCREW_PARAMS),
+      **calc_params(**params("leg_right_3_actuator")),
     ),
     actuator_cfg(
       transmission_type=TransmissionType.TENDON,
       target_names_expr=(r"leg_(left|right)_4_actuator$",),
-      **calc_params(**LEG_4_SCREW_PARAMS),
+      **calc_params(**params("leg_right_4_actuator")),
     ),
     actuator_cfg(
       transmission_type=TransmissionType.TENDON,
       target_names_expr=(r"leg_(left|right)_5_actuator$",),
-      **calc_params(**LEG_5_SCREW_PARAMS),
+      **calc_params(**params("leg_right_5_actuator")),
     ),
     actuator_cfg(
       target_names_expr=(r"leg_(left|right)_length_actuator$",),
-      **calc_params(**LEG_LENGTH_SCREW_PARAMS),
+      **calc_params(**params("leg_right_length_actuator")),
     ),
   )
 
@@ -491,6 +506,7 @@ def screw_actuator_cfg(
   map_actuator: str,
   actuator_model: ActuatorModel,
   transmission_type: TransmissionType = TransmissionType.JOINT,
+  friction: Friction = "nominal",
 ) -> ActuatorCfg:
   actuator_cfg = (
     BuiltinPositionActuatorCfg if actuator_model == "builtin" else DcMotorActuatorCfg
@@ -501,16 +517,18 @@ def screw_actuator_cfg(
   return actuator_cfg(
     transmission_type=transmission_type,
     target_names_expr=target_names_expr,
-    **calc_params(**LEG_SCREW_PARAMS[map_actuator]),
+    **calc_params(**screw_params(map_actuator, friction)),
   )
 
 
 def lut_actuator(
   actuator_model: ActuatorModel,
   screw_transmission_type: TransmissionType = TransmissionType.JOINT,
+  friction: Friction = "nominal",
 ) -> LutTransmissionActuatorCfg:
   screw = partial(_calc_lut_screw_params, screw_transmission_type, actuator_model)
   knee_screw = partial(_calc_lut_screw_params, TransmissionType.JOINT, actuator_model)
+  params = partial(screw_params, friction=friction)
   return LutTransmissionActuatorCfg(
     target_names_expr=(
       r"leg_(left|right)_1_joint",
@@ -566,12 +584,14 @@ def lut_actuator(
       KNEE_JOINT_EXPR: _calc_lut_joint_params(**LEG_LENGTH_JOINT_PARAMS),
     },
     screw_params={
-      r"leg_(left|right)_1_actuator": screw(**LEG_1_SCREW_PARAMS),
-      r"leg_(left|right)_2_actuator": screw(**LEG_2_SCREW_PARAMS),
-      r"leg_(left|right)_3_actuator": screw(**LEG_3_SCREW_PARAMS),
-      r"leg_(left|right)_4_actuator": screw(**LEG_4_SCREW_PARAMS),
-      r"leg_(left|right)_5_actuator": screw(**LEG_5_SCREW_PARAMS),
-      r"leg_(left|right)_length_actuator": knee_screw(**LEG_LENGTH_SCREW_PARAMS),
+      r"leg_(left|right)_1_actuator": screw(**params("leg_right_1_actuator")),
+      r"leg_(left|right)_2_actuator": screw(**params("leg_right_2_actuator")),
+      r"leg_(left|right)_3_actuator": screw(**params("leg_right_3_actuator")),
+      r"leg_(left|right)_4_actuator": screw(**params("leg_right_4_actuator")),
+      r"leg_(left|right)_5_actuator": screw(**params("leg_right_5_actuator")),
+      r"leg_(left|right)_length_actuator": knee_screw(
+        **params("leg_right_length_actuator")
+      ),
     },
   )
 
@@ -580,8 +600,11 @@ def _leg_actuators(
   transmission: Transmission,
   femur_closure: FemurClosure,
   actuator_model: ActuatorModel,
+  friction: Friction = "nominal",
 ) -> tuple[ActuatorCfg, ...]:
   if transmission == "joint":
+    if friction != "nominal":
+      raise ValueError('transmission="joint" has no screws to add friction to.')
     if femur_closure == "linkage":
       raise ValueError(
         'transmission="joint" is not supported for femur_closure="linkage" '
@@ -589,9 +612,9 @@ def _leg_actuators(
       )
     return joint_pd_actuators(actuator_model)
   if transmission == "actuator":
-    return actuator_pd_actuators(actuator_model)
+    return actuator_pd_actuators(actuator_model, friction)
   if transmission == "lut":
-    return (lut_actuator(actuator_model, TransmissionType.TENDON),)
+    return (lut_actuator(actuator_model, TransmissionType.TENDON, friction),)
   raise ValueError(f"unknown transmission {transmission!r}")
 
 
@@ -745,8 +768,9 @@ def get_kangaroo_full_model(
   mjcf: MjcfVariant = "tendons",
   lower_body: LowerBody = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
 ) -> dict:
-  leg_actuators = _leg_actuators(transmission, femur_closure, actuator_model)
+  leg_actuators = _leg_actuators(transmission, femur_closure, actuator_model, friction)
   upper_body_actuators = (
     _LOWER_BODY_UPPER_BODY_ACTUATORS if lower_body else _UPPER_BODY_ACTUATORS
   )

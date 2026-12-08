@@ -31,6 +31,7 @@ from pal_mjlab.robots.pal_kangaroo_full.kangaroo_full_constants import (  # noqa
   SIMPLE_MODEL_JOINT_ORDER,
   ActuatorModel,
   FemurClosure,
+  Friction,
   LowerBody,
   MjcfVariant,
   Transmission,

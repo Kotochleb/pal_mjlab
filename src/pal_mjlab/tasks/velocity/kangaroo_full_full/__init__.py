@@ -31,6 +31,8 @@ _BODY_VARIANTS = {"FullBody": False, "LowerBody": True}
 _ANKLE_OBS_VARIANTS = {"AnkleRaw": False, "AnkleNormalized": True}
 # Both "Actuator" and "Lut" read this -- see pal_kangaroo_full's __init__.py.
 _ACTUATOR_MODEL_VARIANTS = {"Builtin": "builtin", "DcMotor": "dc_motor"}
+# See pal_kangaroo_full's __init__.py.
+_FRICTION_VARIANTS = {"": "nominal", "High": "high"}
 
 # Keep existing ids for the default curriculum; add an independent LP-ACRL axis.
 _CURRICULUM_VARIANTS = {"": "default", "LpAcrl": "lp_acrl"}
@@ -57,60 +59,73 @@ for _terrain, _env_cfg_fn, _curriculum_variants in (
     for _body_name, _lower_body in _BODY_VARIANTS.items():
       for _ankle_obs_name, _ankle_normalized in _ANKLE_OBS_VARIANTS.items():
         for _actuator_model_name, _actuator_model in _ACTUATOR_MODEL_VARIANTS.items():
-          _variant = {
-            "transmission": _transmission,
-            "lower_body": _lower_body,
-            "ankle_normalized": _ankle_normalized,
-            "actuator_model": _actuator_model,
-          }
-          for _curriculum_name, _curriculum in _curriculum_variants.items():
-            _curriculum_suffix = (
-              f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
-            )
-            register_mjlab_task(
-              task_id=(
-                f"Mjlab-Velocity-{_terrain}-Pal-Kangaroo-Full-Full"
-                f"-Transmission-{_transmission_name}"
-                f"-Body-{_body_name}"
-                f"-AnkleObs-{_ankle_obs_name}"
-                f"-ActuatorModel-{_actuator_model_name}"
-                f"{_curriculum_suffix}"
-              ),
-              env_cfg=_env_cfg_fn(curriculum=_curriculum, **_variant),
-              play_env_cfg=_env_cfg_fn(play=True, curriculum=_curriculum, **_variant),
-              rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
-              runner_cls=(
-                LpAcrlVelocityOnPolicyRunner
-                if _curriculum == "lp_acrl"
-                else VelocityOnPolicyRunner
-              ),
-            )
+          for _friction_name, _friction in _FRICTION_VARIANTS.items():
+            _variant = {
+              "transmission": _transmission,
+              "lower_body": _lower_body,
+              "ankle_normalized": _ankle_normalized,
+              "actuator_model": _actuator_model,
+              "friction": _friction,
+            }
+            _friction_suffix = f"-Friction-{_friction_name}" if _friction_name else ""
+            for _curriculum_name, _curriculum in _curriculum_variants.items():
+              _curriculum_suffix = (
+                f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
+              )
+              register_mjlab_task(
+                task_id=(
+                  f"Mjlab-Velocity-{_terrain}-Pal-Kangaroo-Full-Full"
+                  f"-Transmission-{_transmission_name}"
+                  f"-Body-{_body_name}"
+                  f"-AnkleObs-{_ankle_obs_name}"
+                  f"-ActuatorModel-{_actuator_model_name}"
+                  f"{_friction_suffix}"
+                  f"{_curriculum_suffix}"
+                ),
+                env_cfg=_env_cfg_fn(curriculum=_curriculum, **_variant),
+                play_env_cfg=_env_cfg_fn(play=True, curriculum=_curriculum, **_variant),
+                rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
+                runner_cls=(
+                  LpAcrlVelocityOnPolicyRunner
+                  if _curriculum == "lp_acrl"
+                  else VelocityOnPolicyRunner
+                ),
+              )
 
 # Flat walking with an actor that observes actuators only -- see
 # pal_kangaroo_full's __init__.py.
 for _body_name, _lower_body in _BODY_VARIANTS.items():
   for _actuator_model_name, _actuator_model in _ACTUATOR_MODEL_VARIANTS.items():
-    _variant = {"lower_body": _lower_body, "actuator_model": _actuator_model}
-    for _curriculum_name, _curriculum in _CURRICULUM_VARIANTS.items():
-      _curriculum_suffix = f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
-      register_mjlab_task(
-        task_id=(
-          "Mjlab-Velocity-FlatActuatorSpace-Pal-Kangaroo-Full-Full"
-          "-Transmission-Actuator"
-          f"-Body-{_body_name}"
-          f"-ActuatorModel-{_actuator_model_name}"
-          f"{_curriculum_suffix}"
-        ),
-        env_cfg=pal_kangaroo_full_full_flat_actuator_space_env_cfg(
-          curriculum=_curriculum, **_variant
-        ),
-        play_env_cfg=pal_kangaroo_full_full_flat_actuator_space_env_cfg(
-          play=True, curriculum=_curriculum, **_variant
-        ),
-        rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
-        runner_cls=(
-          LpAcrlVelocityOnPolicyRunner
-          if _curriculum == "lp_acrl"
-          else VelocityOnPolicyRunner
-        ),
-      )
+    for _friction_name, _friction in _FRICTION_VARIANTS.items():
+      _variant = {
+        "lower_body": _lower_body,
+        "actuator_model": _actuator_model,
+        "friction": _friction,
+      }
+      _friction_suffix = f"-Friction-{_friction_name}" if _friction_name else ""
+      for _curriculum_name, _curriculum in _CURRICULUM_VARIANTS.items():
+        _curriculum_suffix = (
+          f"-Curriculum-{_curriculum_name}" if _curriculum_name else ""
+        )
+        register_mjlab_task(
+          task_id=(
+            "Mjlab-Velocity-FlatActuatorSpace-Pal-Kangaroo-Full-Full"
+            "-Transmission-Actuator"
+            f"-Body-{_body_name}"
+            f"-ActuatorModel-{_actuator_model_name}"
+            f"{_friction_suffix}"
+            f"{_curriculum_suffix}"
+          ),
+          env_cfg=pal_kangaroo_full_full_flat_actuator_space_env_cfg(
+            curriculum=_curriculum, **_variant
+          ),
+          play_env_cfg=pal_kangaroo_full_full_flat_actuator_space_env_cfg(
+            play=True, curriculum=_curriculum, **_variant
+          ),
+          rl_cfg=pal_kangaroo_full_ppo_runner_cfg(),
+          runner_cls=(
+            LpAcrlVelocityOnPolicyRunner
+            if _curriculum == "lp_acrl"
+            else VelocityOnPolicyRunner
+          ),
+        )

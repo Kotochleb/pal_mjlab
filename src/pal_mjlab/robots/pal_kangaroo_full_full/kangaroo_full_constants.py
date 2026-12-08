@@ -17,6 +17,7 @@ from pal_mjlab.robots.pal_kangaroo.kangaroo_constants import (
 from pal_mjlab.robots.pal_kangaroo_full.kangaroo_full_constants import (
   _ARM_BASE_LINK_NAMES,
   ActuatorModel,
+  Friction,
   LowerBody,
   _build_action_scales,
   lut_actuator,
@@ -118,27 +119,30 @@ _SLIDER_ACTUATOR_KEYS = frozenset(expr for expr, _ in _SLIDER_ACTUATOR_TARGETS)
 
 
 def _actuator_transmission_actuators(
-  actuator_model: ActuatorModel,
+  actuator_model: ActuatorModel, friction: Friction = "nominal"
 ) -> tuple[ActuatorCfg, ...]:
   return tuple(
-    screw_actuator_cfg((expr,), map_actuator, actuator_model)
+    screw_actuator_cfg((expr,), map_actuator, actuator_model, friction=friction)
     for expr, map_actuator in _SLIDER_ACTUATOR_TARGETS
   ) + (
     screw_actuator_cfg(
       (r"leg_(left|right)_length_actuator$",),
       "leg_right_length_actuator",
       actuator_model,
+      friction=friction,
     ),
   )
 
 
 def _leg_actuators(
-  transmission: Transmission, actuator_model: ActuatorModel
+  transmission: Transmission,
+  actuator_model: ActuatorModel,
+  friction: Friction = "nominal",
 ) -> tuple[ActuatorCfg, ...]:
   if transmission == "actuator":
-    return _actuator_transmission_actuators(actuator_model)
+    return _actuator_transmission_actuators(actuator_model, friction)
   if transmission == "lut":
-    return (lut_actuator(actuator_model),)
+    return (lut_actuator(actuator_model, friction=friction),)
   raise ValueError(f"unknown transmission {transmission!r}")
 
 
@@ -155,8 +159,9 @@ def get_kangaroo_full_full_model(
   transmission: Transmission = "actuator",
   lower_body: LowerBody = False,
   actuator_model: ActuatorModel = "builtin",
+  friction: Friction = "nominal",
 ) -> dict:
-  leg_actuators = _leg_actuators(transmission, actuator_model)
+  leg_actuators = _leg_actuators(transmission, actuator_model, friction)
   upper_body_actuators = (
     _LOWER_BODY_UPPER_BODY_ACTUATORS if lower_body else _UPPER_BODY_ACTUATORS
   )
